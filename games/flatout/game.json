@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "flatout",
+  "title": "FlatOut",
+  "disc": "FlatOut (USA)",
+  "prefix": "FO1",
+  "bundle_id": "io.github.sanyokkua.flatout-xbox.flatout",
+  "ready": true,
+  "not_ready_message": "",
+  "xbe": {
+    "title_id": "0x454D0009",
+    "sections": [
+      [".text", 1735884, "1ee7330f8750971f23a158c13eb7b9ff98c54f6f"],
+      ["D3D", 65140, "261d5dc16c32d2e1ce31ced889965e5c1c6e7c51"],
+      ["XONLINE", 143620, "b0a309970d4e973954ceaf8d36e7556272bcbe71"],
+      ["XNET", 77040, "4486bbd1a6df4a1f38f34f0a8f88a1ae52526976"],
+      ["XMV", 162940, "33de93b9e0c0e4f935e4c1c9dd55105416b64ea6"],
+      ["D3DX", 34912, "0f5b3b29b16264cd98ce96ef369a62036df2a275"],
+      ["XGRPH", 4180, "647490bf52b66667848bc55286940e9649fc9af2"],
+      ["DSOUND", 122812, "ae38ef7b4018be7ab547a46b032e7b7a5f2528db"],
+      ["WMADEC", 103036, "b456031a099b24ed399d26fd4ef6551149a1401a"],
+      ["XPP", 36668, "ecd3dfdf1bad14c0fa1386c02e2098cd2fc1b3a5"],
+      [".rdata", 237996, "5f6fb86f4e47df6f7d5275d44018a97c49448ba0"],
+      [".data", 100412, "fc8e6223a043a4718ae1b4dd7af049127e69ca78"],
+      [".data1", 176, "7f154b1a51860a1447b77e7ba73968fd275ec053"],
+      ["XON_RD", 6016, "10a5831e78df0a17a12ca900bc36d5d2517b8b57"],
+      ["DOLBY", 29036, "c8c9142dccbd31bdca9a2d94e0acc47c2048d615"],
+      ["$$XTIMAGE", 10240, "c37c559195f74b86e7288105dd214f31eac383b2"],
+      ["sEnglish", 8320, "e75a6668d6c0af9b24bee6fade079358d74b17b0"],
+      ["sItalian", 8320, "af2adb61244fe07d873d4d53ca25870aee94cf92"],
+      ["sSpanish", 8320, "a1cd1f4f4fd2b301a79776834d90d16fbec9be46"],
+      ["sGerman", 8320, "8ab36d7465614dedce0a2bb24f19806c189551ec"],
+      ["sFrench", 8320, "f656d13a714f9f9d2cd13626edf7f7acd79e29b5"],
+      [".XTLID", 2368, "aac87b70831eca6572dd12ec730ce548fa4c3b16"]
+    ]
+  },
+  "copy": [
+    "default.xbe",
+    "flatout.bfs",
+    "data"
+  ],
+  "space_needed_mb": 3500
+}

@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "flatout2",
+  "title": "FlatOut 2",
+  "disc": "FlatOut 2 (USA, Europe)",
+  "prefix": "FO2",
+  "bundle_id": "io.github.sanyokkua.flatout-xbox.flatout2",
+  "ready": false,
+  "not_ready_message": "FlatOut 2 is recognised, but its port is not finished yet.",
+  "xbe": {
+    "title_id": "0x454D0020",
+    "sections": [
+      [".text", 2270756, "342e5dcc71313e8409c705dac4f1038fff7f493a"],
+      ["D3D", 65476, "833393d13291d421203d54129a5c1f4d8d17ffe5"],
+      ["DSOUND", 122996, "fd786253c59f6c7f4619aabd6003fc711fb989de"],
+      ["XONLINE", 150104, "93ae009a6e8b2a3b09cdda9d4f33108df104a1a9"],
+      ["XNET", 77040, "0cc7282101c4b94def61b9a35213802ca5a75fa5"],
+      ["XMV", 162940, "1dd8fdd445664af10cb46fa0df78958c907ca1cc"],
+      ["D3DX", 34912, "3924db7ba9d7ae99bbc84df0322d5580a31a8fcb"],
+      ["XGRPH", 4828, "0c651b8bf9e6812a3b9e1be39f8b9049143e5536"],
+      ["XPP", 36572, "471aa74a94ba0cad698705980a95b360e4bd6073"],
+      [".rdata", 275792, "5ae0c200e780e20584d3de1f36a3a4b498ad8916"],
+      [".data", 81920, "573dd45a4d4db8ecf91240d8d232aaad77dc4448"],
+      ["DOLBY", 29036, "c8c9142dccbd31bdca9a2d94e0acc47c2048d615"],
+      [".data1", 176, "7f154b1a51860a1447b77e7ba73968fd275ec053"],
+      ["XON_RD", 6048, "9ac68e3e4f879859780342ee48d56218f158145c"],
+      ["$$XTIMAGE", 10240, "32b8ca797674c57f295bff988e46c91d5612b5a7"],
+      ["sEnglish", 8320, "e75a6668d6c0af9b24bee6fade079358d74b17b0"],
+      ["sItalian", 8320, "af2adb61244fe07d873d4d53ca25870aee94cf92"],
+      ["sSpanish", 8320, "a1cd1f4f4fd2b301a79776834d90d16fbec9be46"],
+      ["sGerman", 8320, "8ab36d7465614dedce0a2bb24f19806c189551ec"],
+      ["sFrench", 8320, "f656d13a714f9f9d2cd13626edf7f7acd79e29b5"],
+      [".XTLID", 2376, "2b76722b7c6e5ae147cc54d719b54aec8bad13b5"]
+    ]
+  },
+  "copy": [
+    "default.xbe",
+    "flatout2.bfs",
+    "Data"
+  ],
+  "space_needed_mb": 3500
+}
