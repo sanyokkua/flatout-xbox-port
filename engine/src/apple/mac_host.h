@@ -24,7 +24,7 @@ void apple_window_restore(void *nswindow);
 void apple_window_resize(void *nswindow, int width_pt, int height_pt);
 
 // mac_perf.m (main thread unless said otherwise)
-// Reads RECOMP_FPS_LOG, RECOMP_FRAME_CSV and the frame target (NFSU2_FPS_CAP, NFSU2_FPS_LIMIT): after the settings load.
+// Reads RECOMP_FPS_LOG, RECOMP_FRAME_CSV and the frame target (RECOMP_FPS_CAP, RECOMP_FPS_LIMIT): after the settings load.
 // Returns 1 when flips must be timed (then the renderer's overlay hook is mac_perf_flip).
 int mac_perf_init(void);
 void mac_perf_start(void);                                // the "perf" thread, when init returned 1 or the log is on
@@ -32,7 +32,7 @@ void mac_perf_flip(void *command_buffer, void *texture);  // render thread: time
 void mac_perf_quit(void);                                 // quit: the last CSV lines out
 
 // src/overlay (C++ with C linkage)
-void nfsu1_pad_setup(void);
-void nfsu1_settings_flush(void);
+void game_pad_setup(void);
+void game_settings_flush(void);
 
 #endif

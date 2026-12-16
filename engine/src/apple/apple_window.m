@@ -6,7 +6,7 @@
  * the window the screen's whole frame puts the picture there too (the
  * camera covers a few pixels in the middle). The window is SDL's, borderless
  * (mac_main.c), not in fullscreen mode: AppKit keeps a fullscreen window's
- * frame. NFSU2_NOTCH=0: SDL's fullscreen as before.
+ * frame. RECOMP_NOTCH=0: SDL's fullscreen as before.
  */
 #import <AppKit/AppKit.h>
 #import <objc/message.h>
@@ -73,7 +73,7 @@ void apple_window_full_panel(void *nswindow)
 
 int apple_window_notch_on(void)
 {
-    const char *e = getenv("NFSU2_NOTCH");
+    const char *e = getenv("RECOMP_NOTCH");
     return !(e && *e == '0');
 }
 

@@ -304,7 +304,7 @@ static struct {
     int present_ok, scene_ok;
 } s_pipe;
 
-/* Settings: NFSU2_GAMMA, NFSU2_AO, NFSU2_BLOOM, NFSU2_POST_DEBUG, NFSU2_AO_NEAR/FAR/FADE. */
+/* Settings: RECOMP_GAMMA, RECOMP_AO, RECOMP_BLOOM, RECOMP_POST_DEBUG, RECOMP_AO_NEAR/FAR/FADE. */
 static struct {
     int stale;
     float curve[4];                     /* exponent, tint r g b */
@@ -365,7 +365,7 @@ static void load_settings(void)
         { "modern", { 2.2f / 2.5f, 1.0f, 1.0f, 1.0f } },        /* brighter */
         { "warm", { 2.5f / 2.2f, 1.0f, 0.97f, 0.90f } },
     };
-    const char *gamma_env = getenv("NFSU2_GAMMA"), *bloom_env = getenv("NFSU2_BLOOM");
+    const char *gamma_env = getenv("RECOMP_GAMMA"), *bloom_env = getenv("RECOMP_BLOOM");
     float amount = bloom_env ? (float)strtod(bloom_env, NULL) : 0.0f;   /* unset: no glow, the original look */
     size_t look = 0;                    /* unset or unknown: original */
 
@@ -374,12 +374,12 @@ static void load_settings(void)
             look = i;
     s_cfg.stale = 0;
     memcpy(s_cfg.curve, looks[look].curve, sizeof s_cfg.curve);
-    s_cfg.occlusion = env_is_one("NFSU2_AO");
+    s_cfg.occlusion = env_is_one("RECOMP_AO");
     s_cfg.bloom = amount < 0.0f ? 0.0f : amount > 1.0f ? 1.0f : amount;
-    s_cfg.debug = env_is_one("NFSU2_POST_DEBUG");
-    env_float("NFSU2_AO_NEAR", &s_cfg.near_z);
-    env_float("NFSU2_AO_FAR", &s_cfg.far_z);
-    env_float("NFSU2_AO_FADE", &s_cfg.fade_far);
+    s_cfg.debug = env_is_one("RECOMP_POST_DEBUG");
+    env_float("RECOMP_AO_NEAR", &s_cfg.near_z);
+    env_float("RECOMP_AO_FAR", &s_cfg.far_z);
+    env_float("RECOMP_AO_FADE", &s_cfg.fade_far);
     fprintf(stderr, "[post] gamma %s, ambient occlusion %s, bloom %.2f%s\n", looks[look].name,
             s_cfg.occlusion ? "on" : "off", s_cfg.bloom, s_cfg.debug ? " (debug: occlusion only)" : "");
 }
@@ -729,15 +729,15 @@ static struct {
     double prev_t, window_t0, window_peak_ms;
     unsigned window_frames;
     unsigned rate_out, peak_out;        /* the last finished window, as drawn */
-    int env_read;                       /* NFSU2_FPS_COUNTER looked at */
+    int env_read;                       /* RECOMP_FPS_COUNTER looked at */
 } s_fps;
 
 static void fps_measure(double now)
 {
     if (!s_fps.env_read) {
-        /* NFSU2_FPS_COUNTER=1 turns the counter on once; Cmd+Option+F and the overlay row
+        /* RECOMP_FPS_COUNTER=1 turns the counter on once; Cmd+Option+F and the overlay row
          * can still turn it off (the switch is the shared global, not a separate force) */
-        const char *e = getenv("NFSU2_FPS_COUNTER");
+        const char *e = getenv("RECOMP_FPS_COUNTER");
         s_fps.env_read = 1;
         if (e && e[0] == '1')
             nv2a_mtl_fps_overlay = 1;
@@ -829,12 +829,12 @@ static double scale_for_height(double view_px)
 }
 
 /* Square pixels: a widescreen title's 640-wide picture is stretched 4:3 -> 16:9
- * at render time instead of at present (NFSU2_SQUARE=0 never). */
+ * at render time instead of at present (RECOMP_SQUARE=0 never). */
 static int square_pixels(void)
 {
     static int allowed = -1, widescreen = -1;
     if (allowed < 0) {
-        const char *e = getenv("NFSU2_SQUARE");
+        const char *e = getenv("RECOMP_SQUARE");
         allowed = !(e && e[0] == '0');
     }
     if (widescreen < 0)
@@ -847,15 +847,15 @@ static int square_pixels(void)
 }
 
 /* The render scale of one surface. 320x240 targets (the blur ring) render at
- * NFSU2_BLUR_SCALE (capped by the render scale) or, unset, half the render
+ * RECOMP_BLUR_SCALE (capped by the render scale) or, unset, half the render
  * scale when that is above 1; other small targets (under 512x384) at
- * NFSU2_OFFSCREEN_SCALE when it is lower than the render scale. */
+ * RECOMP_OFFSCREEN_SCALE when it is lower than the render scale. */
 static double scale_of_surface(uint32_t w, uint32_t h, double render)
 {
     static int read;
     static double offscreen, ring;      /* ring < 0: unset */
     if (!read) {
-        const char *e = getenv("NFSU2_OFFSCREEN_SCALE"), *b = getenv("NFSU2_BLUR_SCALE");
+        const char *e = getenv("RECOMP_OFFSCREEN_SCALE"), *b = getenv("RECOMP_BLUR_SCALE");
         read = 1;
         offscreen = e && *e ? strtod(e, NULL) : 1.0;
         if (offscreen > 0.0 && offscreen < 0.5)
@@ -963,13 +963,13 @@ int nv2a_post_scale_flip(double cur, double view_px, double *new_scale)
  * Present pacing
  * ====================================================================== */
 
-/* NFSU2_PRESENT: free = 0 (no display sync), sync = 1, anything else = 2
+/* RECOMP_PRESENT: free = 0 (no display sync), sync = 1, anything else = 2
  * (display sync, each drawable shown for at least one display frame). */
 int nv2a_post_pace_mode(void)
 {
     static int mode = -1;
     if (mode < 0) {
-        const char *e = getenv("NFSU2_PRESENT");
+        const char *e = getenv("RECOMP_PRESENT");
         mode = e && !strcmp(e, "free") ? 0 : e && !strcmp(e, "sync") ? 1 : 2;
     }
     return mode;
@@ -1014,14 +1014,14 @@ static long long monotonic_us(void)
 }
 
 /* Phase lock, on Metal's presented-handler thread: keep the emulated vblank on
- * the display's refresh grid (NFSU2_PRESENT_PHASE us after a refresh, default
+ * the display's refresh grid (RECOMP_PRESENT_PHASE us after a refresh, default
  * 0), so a frame shown a whole number of refreshes after its vblank
  * (mtl_pace.h) is half a refresh from either neighbour. Each shown drawable
  * gives the grid; the error is taken modulo the display's refresh, not the
  * vblank period: at 30 fps on a 120 Hz panel frames land on both phases of a
  * 60 Hz period, and modulo the vblank that read as a 4 ms error that never
  * settled. An eighth of the error, at most 250 us, is moved onto the next
- * vblank. NFSU2_PRESENT_LOCK=0: off. */
+ * vblank. RECOMP_PRESENT_LOCK=0: off. */
 void nv2a_post_pace_shown(double presented_time)
 {
     static dispatch_once_t once;
@@ -1031,7 +1031,7 @@ void nv2a_post_pace_shown(double presented_time)
     double grid;
 
     dispatch_once(&once, ^{
-        const char *p = getenv("NFSU2_PRESENT_PHASE"), *l = getenv("NFSU2_PRESENT_LOCK");
+        const char *p = getenv("RECOMP_PRESENT_PHASE"), *l = getenv("RECOMP_PRESENT_LOCK");
         phase_us = p ? atoll(p) : 0;
         locked = !(l && l[0] == '0');
     });

@@ -1,5 +1,5 @@
 /*
- * mtl_pace.h -- which display refresh shows a frame (NFSU2_PRESENT default: display sync, paced).
+ * mtl_pace.h -- which display refresh shows a frame (RECOMP_PRESENT default: display sync, paced).
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 sanyokkua and contributors

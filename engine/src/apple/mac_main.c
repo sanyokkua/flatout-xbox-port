@@ -2,7 +2,7 @@
 // Copyright (c) 2026 sanyokkua and contributors
 //
 // mac_main.c: main() of the Mac app. AppKit and SDL own the main thread: the window, the Metal layer, the menu, the
-// settings overlay's input, the event loop and the quit path. The game (nfsu2_game_main) runs on a thread of its own.
+// settings overlay's input, the event loop and the quit path. The game (game_main) runs on a thread of its own.
 //
 // Boot, in this order:
 //   1. the player folder (apple_player.c: paths, log file, working directory)
@@ -11,9 +11,9 @@
 //   4. the game files: <game dir>/default.xbe readable, else an error box and exit 1
 //   5. settings.ini (the overlay) and the pad setup
 //   6. "[apple] renderer: Metal"
-//   7. the window (unless RECOMP_VK_HEADLESS=1): NFSU2_WINDOW=WxH points (1280x720), and its Metal layer, made here on
+//   7. the window (unless RECOMP_VK_HEADLESS=1): RECOMP_WINDOW=WxH points (1280x720), and its Metal layer, made here on
 //      the main thread before the game starts so the renderer never waits for the main thread to get it
-//   8. the menu item, the overlay, the overlay hook in the renderer, full screen unless NFSU2_FULLSCREEN=0
+//   8. the menu item, the overlay, the overlay hook in the renderer, full screen unless RECOMP_FULLSCREEN=0
 //   9. the "game returned" event
 //  10. the game thread (16 MB stack, "game", user-interactive -1), the perf thread, the smoke timer
 //  11. the event loop; it waits only in SDL_WaitEventTimeout
@@ -22,8 +22,8 @@
 // for the game's file writes (a save in progress) and for the GPU and the shader cache file, then _exit(0). The guest
 // and the renderer are not torn down.
 //
-// Env: RECOMP_VK_HEADLESS, NFSU2_WINDOW, NFSU2_FULLSCREEN, NFSU2_NOTCH (apple_window.m), NFSU2_SMOKE_SECONDS (1..600),
-// NFSU2_PAD_HOTPLUG_TEST (ms), RECOMP_QOS (darwin_qos.c), RECOMP_FPS_LOG and RECOMP_FRAME_CSV (mac_perf.m).
+// Env: RECOMP_VK_HEADLESS, RECOMP_WINDOW, RECOMP_FULLSCREEN, RECOMP_NOTCH (apple_window.m), RECOMP_SMOKE_SECONDS (1..600),
+// RECOMP_PAD_HOTPLUG_TEST (ms), RECOMP_QOS (darwin_qos.c), RECOMP_FPS_LOG and RECOMP_FRAME_CSV (mac_perf.m).
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,7 +41,7 @@
 double xbox_video_aspect(void);
 void xbox_video_set_aspect(double want);   /* kernel_xbox.c: the Picture row, while the game runs */
 #include "mac_host.h"
-#include "nfsu1_game.h"
+#include "common/game_api.h"
 #include "nv2a_metal/mtl_renderer.h"
 #include "overlay.h"
 #include "platform/darwin_qos.h"
@@ -69,7 +69,7 @@ static void host_quit(const char *reason)
     long long t0;
     int quiet;
     fprintf(stderr, "[apple] quit (%s)\n", reason);
-    nfsu1_settings_flush();
+    game_settings_flush();
     xa2_pause(1);
     t0 = ms_now();
     quiet = xbox_file_wait_quiet_writers(500, 5000, 15000);   // a save still open for writing gets up to 15 s in all
@@ -145,7 +145,7 @@ void *nv2a_mtl_host_layer(void)
     return s_layer;
 }
 
-/* The Picture row (NFSU2_SCREEN) -> the picture's shape for the game: RECOMP_ASPECT, and 4:3 turns widescreen off.
+/* The Picture row (RECOMP_SCREEN) -> the picture's shape for the game: RECOMP_ASPECT, and 4:3 turns widescreen off.
  * Set before the game starts, which reads both once. A RECOMP_* value set by hand wins. */
 /* Picture: the shape the Picture row asks for on this display (4:3 included: the widescreen flag stays on, the title
  * draws the same picture either way, and 4:3 is then just the shape). */
@@ -164,12 +164,12 @@ static double picture_aspect(const char *screen, int say)
 static void set_picture_shape(void)
 {
     char text[32];
-    snprintf(text, sizeof text, "%.6f", picture_aspect(getenv("NFSU2_SCREEN"), 1));
+    snprintf(text, sizeof text, "%.6f", picture_aspect(getenv("RECOMP_SCREEN"), 1));
     setenv("RECOMP_ASPECT", text, 0);
 }
 
 /* The settings menu's Picture row, while the game runs. */
-void nfsu1_picture_set(const char *screen)
+void game_picture_set(const char *screen)
 {
     xbox_video_set_aspect(picture_aspect(screen, 1));
 }
@@ -177,7 +177,7 @@ void nfsu1_picture_set(const char *screen)
 static void make_window(void)
 {
     SDL_MetalView view;
-    hc_window_size(getenv("NFSU2_WINDOW"), &s_win_w, &s_win_h);
+    hc_window_size(getenv("RECOMP_WINDOW"), &s_win_w, &s_win_h);
     s_window = SDL_CreateWindow("NV2A (Metal)", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, s_win_w, s_win_h,
                                 SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     if (!s_window) {
@@ -200,7 +200,7 @@ static void *game_thread(void *arg)
     xbox_apple_thread_qos(0);           // a NORMAL thread: user-interactive, relative -1
     SDL_zero(done);
     done.type = s_game_event;
-    done.user.code = nfsu2_game_main();
+    done.user.code = game_main();
     SDL_PushEvent(&done);
     return NULL;
 }
@@ -218,7 +218,7 @@ static int start_game(void)
     return rc == 0;
 }
 
-// ---- NFSU2_PAD_HOTPLUG_TEST: a virtual pad comes and goes every N ms (pad hotplug stress) ------------------------
+// ---- RECOMP_PAD_HOTPLUG_TEST: a virtual pad comes and goes every N ms (pad hotplug stress) ------------------------
 
 static long s_hotplug_ms;
 static Uint64 s_hotplug_next;
@@ -313,15 +313,16 @@ int main(int argc, char **argv)
         return 1;
     }
     if (!apple_player_has_game()) {
-        fprintf(stderr, "[apple] no game files: %s/default.xbe\n", nfsu1_game_dir());
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "NFS Underground",
-                                 "The game files are not installed.\n\nInstall the game with the NFS Underground "
-                                 "installer, then open the game again.", NULL);
+        fprintf(stderr, "[apple] no game files: %s/default.xbe\n", game_dir());
+        char text[256];
+        snprintf(text, sizeof text, "The game files are not installed.\n\nInstall %s with its installer, then open "
+                 "the game again.", game_title());
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, game_title(), text, NULL);
         return 1;
     }
     overlay_settings_load();
     set_picture_shape();
-    nfsu1_pad_setup();
+    game_pad_setup();
 
     if (__builtin_available(macOS 14, *))
         fprintf(stderr, "[apple] renderer: Metal\n");
@@ -334,7 +335,7 @@ int main(int argc, char **argv)
     apple_menu_install(s_window);
     overlay_init(s_window);
     nv2a_mtl_overlay_hook = mac_perf_init() ? mac_perf_flip : overlay_present_metal;
-    if (s_window && hc_flag(getenv("NFSU2_FULLSCREEN"), 1))
+    if (s_window && hc_flag(getenv("RECOMP_FULLSCREEN"), 1))
         apple_set_fullscreen(1);
 
     s_game_event = SDL_RegisterEvents(1);
@@ -343,8 +344,8 @@ int main(int argc, char **argv)
         return 1;
     }
     mac_perf_start();
-    s_hotplug_ms = hc_number_in(getenv("NFSU2_PAD_HOTPLUG_TEST"), 1, 3600000);
+    s_hotplug_ms = hc_number_in(getenv("RECOMP_PAD_HOTPLUG_TEST"), 1, 3600000);
     s_hotplug_next = SDL_GetTicks64() + (Uint64)s_hotplug_ms;
-    smoke_s = hc_number_in(getenv("NFSU2_SMOKE_SECONDS"), 1, 600);
+    smoke_s = hc_number_in(getenv("RECOMP_SMOKE_SECONDS"), 1, 600);
     return run_loop(smoke_s ? SDL_GetTicks64() + (Uint64)smoke_s * 1000 : 0);
 }

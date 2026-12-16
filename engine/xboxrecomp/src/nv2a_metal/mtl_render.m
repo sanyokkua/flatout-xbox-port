@@ -61,7 +61,7 @@ __attribute__((weak)) volatile int nv2a_vk_fxaa = 1;
 __attribute__((weak)) volatile int nv2a_vk_aniso = 16;
 __attribute__((weak)) volatile int nv2a_vk_square = 1;
 /* For title hooks: the visible fraction of the picture width (crop), and a counter of movie
- * draws the hooks bump. Nothing in NFSU1 reads the first or writes the second. */
+ * draws the hooks bump. Nothing in NFSU (the first port on this renderer) reads the first or writes the second. */
 volatile int nv2a_mtl_fps_overlay;
 void (*nv2a_mtl_overlay_hook)(void *command_buffer, void *texture);
 
@@ -121,7 +121,7 @@ static void load_options(void)
     const char *e;
     Opt.log_creates = getenv("RECOMP_GL_TRACE") != NULL;
     Opt.trace_budget = (int)env_num("RECOMP_MTL_TRACE", 0);
-    Opt.overlay_shot = getenv("NFSU2_OVERLAY_SHOT") != NULL;
+    Opt.overlay_shot = getenv("RECOMP_OVERLAY_SHOT") != NULL;
     Opt.invariant = env_flag("RECOMP_MTL_INVARIANT", 1);
     Opt.want_bc = env_flag("RECOMP_GL_DXT", 1);
     Opt.tex_budget = (size_t)env_num("RECOMP_GL_TEX_MB", 256) << 20;
@@ -136,13 +136,13 @@ static void load_options(void)
     Opt.draw_stats = env_flag("RECOMP_DRAW_STATS", 0);
     Opt.pass_trace_from = env_num("RECOMP_PASS_TRACE", -1);
     Opt.fps_log = env_flag("RECOMP_FPS_LOG", 0);
-    Opt.fps_cap = (int)env_num("NFSU2_FPS_LIMIT", 0);
+    Opt.fps_cap = (int)env_num("RECOMP_FPS_LIMIT", 0);
     if (Opt.fps_cap < 1 || Opt.fps_cap > 1000)
         Opt.fps_cap = 0;
     Opt.surf_log = (e = getenv("RECOMP_SURF_LOG")) && e[0] == '1';
     Opt.early_cubes = env_flag("RECOMP_MTL_CUBE_EARLY", 1);
     Opt.mip_chains = env_flag("RECOMP_VK_MIPS", 1);
-    Opt.keep_title_filter = env_flag("NFSU2_TITLE_NOMIP", 1);
+    Opt.keep_title_filter = env_flag("RECOMP_TITLE_NOMIP", 1);
     Opt.probe = env_flag("RECOMP_MTL_PROBE", 0);
     Opt.instancing = (int)env_num("RECOMP_VK_INSTANCE", 1);
     /* RECOMP_MTL_COMPILE_WAIT=<ms>: the per-frame budget for draws waiting on their shaders
@@ -176,9 +176,9 @@ static void load_options(void)
         if (xdg && *xdg)
             snprintf(dir, sizeof dir, "%s", xdg);
         else
-            snprintf(dir, sizeof dir, "%s/Library/Caches/NFS Underground 2", home ? home : "/tmp");
+            snprintf(dir, sizeof dir, "%s/Library/Caches/xboxrecomp", home ? home : "/tmp");
         make_dirs(dir);
-        snprintf(Opt.record_file, sizeof Opt.record_file, "%s/nfsu2-metal-shaders.bin", dir);
+        snprintf(Opt.record_file, sizeof Opt.record_file, "%s/metal-shaders.bin", dir);
     }
 }
 

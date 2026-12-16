@@ -41,7 +41,7 @@ typedef struct {
 } NvPostDepth;
 
 /* ---- settings ---- */
-void nv2a_post_reload(void);                    /* NFSU2_GAMMA / _AO / _BLOOM changed: read them again at the next flip */
+void nv2a_post_reload(void);                    /* RECOMP_GAMMA / _AO / _BLOOM changed: read them again at the next flip */
 void nv2a_post_init(const NvPostHost *h);       /* never fails: a broken shader turns the effects off */
 
 /* ---- scene effects (bloom, ambient occlusion) ---- */

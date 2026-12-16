@@ -2535,7 +2535,7 @@ static long long vbl_step_us(void)
 {
     long long p = __atomic_load_n(&s_vbl_step, __ATOMIC_RELAXED);
     if (!p) {
-        p = vblank_pick_period_us(getenv("NFSU2_PRESENT"), getenv("RECOMP_VBLANK_HZ"),
+        p = vblank_pick_period_us(getenv("RECOMP_PRESENT"), getenv("RECOMP_VBLANK_HZ"),
                                   getenv("RECOMP_VBLANK_US"));
         __atomic_store_n(&s_vbl_step, p, __ATOMIC_RELAXED);
     }
@@ -2973,7 +2973,7 @@ static int timer_running(void)
 
 /* RECOMP_TIMER_DROP_TEST=<s>: s seconds after the first expiry pass, drop one
  * firing of a one-shot timer with no DPC, to test the title's timer watchdog
- * (nfsu1_logic.c). Under g_timer_lock. */
+ * (the game's logic file). Under g_timer_lock. */
 static long long g_timer_drop_at = -1;     /* -1 not read yet, 0 off or done */
 
 static int timer_drop_one(long long now, const XboxTimer *t)
@@ -3121,7 +3121,7 @@ int xbox_kernel_cancel_timer(uint32_t timer_va)
     return was_set;
 }
 
-/* For the title's timer watchdog (nfsu1_host.c), once a second.
+/* For the title's timer watchdog (the game's host file), once a second.
  * -1: no shadow event. Else 1 if armed (*due_in_ms = due - now) or 0, and
  * *signaled = the event is set (peeked; an auto-reset event is set again). */
 /* Is the timer's event set? A zero wait consumes an auto-reset (synchronization)

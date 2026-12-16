@@ -462,7 +462,7 @@ static uint32_t g_dsp_ack[XBOX_MAX_DSP_ACK];
 static volatile LONG g_dsp_ack_count = 0;
 
 /* The same completion for a word the title's own hook names (DirectSound's
- * command word, nfsu1_hooks.c). Shares the table with RECOMP_DSP_ACK. */
+ * command word, the game's hooks). Shares the table with RECOMP_DSP_ACK. */
 int xbox_ApuDspAckWord(uint32_t va)
 {
     LONG i, n = g_dsp_ack_count;
