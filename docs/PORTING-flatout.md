@@ -28,6 +28,7 @@ dashboard updaters and are never run.
 | Shared tails, functions only reached by an immediate, and starts after a lone `int3` inside a long function were missed | 11 seeds, each listed with its reason in `games/flatout/seed_functions.json` | stubcheck 0 real stubs |
 | `cpuid` was lifted as a no-op: a feature check read whatever its registers held | the lifter calls `xbox_Cpuid` (kernel_hal.c), which answers as the Xbox's Pentium III (family 6, model 8, stepping 10; MMX, CMOV, FXSR, SSE; no SSE2) | `test_lifter_cpuid.py`; 8 `cpuid` sites in FlatOut, 0 left untranslated |
 | `fcmovcc` (FPU conditional move) was lifted as a comment: the move never happened | lifted like `cmovcc`: the jcc condition of the last flag setter (after `fcomi`: `g_fp_cmp`), then `st(0) = st(i)`; one with no flag setter in its block is reported as UNIMPL | `test_lifter_fcmov.py`; all 22 FlatOut sites (`fcmovb` 12, `fcmovnb` 8, `fcmovnbe` 2) lifted |
+| A branch, `setcc` or `fcmov` after `fcomi`/`fucomi`/`sahf` treated an unordered compare (a NaN) as "greater"; x87 sets ZF, PF and CF for it | the condition table tests each flag as the hardware sets it (`g_fp_cmp == 2` is unordered) | `test_lifter_fcmov.py` truth table: 8 conditions x 3 setters x 4 outcomes; found by a Codex review. The same lifter is in the NFSU and NFSU2 ports |
 
 Residual: 15 immediate targets inside functions are SEH `__finally`/`__except` blocks; they run only on an exception.
 The CRT block at 0x00193729 is reached only from 0x00193701, which has no known caller; seeding it split a function,

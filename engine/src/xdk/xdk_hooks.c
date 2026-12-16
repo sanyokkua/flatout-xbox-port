@@ -201,6 +201,7 @@ void xdk_ac97_reset(const XdkAddrs *a)
 
     POP32(esp, esi);
     esp = frame;
-    POP32(esp, g_ebp);
+    POP32(esp, g_ebp);   /* leave */
+    g_seh_ebp = g_ebp;   /* the frame bridge follows ebp, as after the original's leave */
     esp += 4;
 }

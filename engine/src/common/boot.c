@@ -153,13 +153,19 @@ const char *game_dir(void)
     return d && *d ? d : "game";
 }
 
-/* The XBE header's entry point (retail XOR key), for the log only: the lifted entry is xbe_entry_point(). */
+/* The XBE header's entry point, for the log only (the lifted entry is xbe_entry_point()): XORed with the retail key,
+ * or with the debug key when that lands inside the image. */
 static uint32_t xbe_entry(const uint8_t *xbe, size_t size)
 {
-    uint32_t e = 0;
-    if (size >= 0x12C)
-        memcpy(&e, xbe + 0x128, 4);
-    return e ^ 0xA8FC57ABu;
+    uint32_t e = 0, base = 0, image = 0;
+    if (size < 0x12C)
+        return 0;
+    memcpy(&base, xbe + 0x104, 4);
+    memcpy(&image, xbe + 0x10C, 4);
+    memcpy(&e, xbe + 0x128, 4);
+    if ((e ^ 0xA8FC57ABu) - base < image)
+        return e ^ 0xA8FC57ABu;
+    return e ^ 0x94859D4Bu;
 }
 
 int recomp_boot(const char *banner, void (*game_init)(void))
