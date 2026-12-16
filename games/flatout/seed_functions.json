@@ -1,1 +1,13 @@
-[]
+[
+ {"start": "0x0004ACEE", "note": "shared exit (pop edi; add esp,0x820; ret 4) of sub_0004A4E0: its je at 0x4A4F1 and the fall-through from 0x4ACEC"},
+ {"start": "0x00191BA2", "note": "x87 return tail (fstp st0; fldz; ret): jmp from 0x1934D4 and 0x19350A, fall-through from 0x191BA0"},
+ {"start": "0x00191C5C", "note": "return tail (or cl,cl; ret): jg at 0x191C53 skips the store at 0x191C55, which falls through into it"},
+ {"start": "0x000715C0", "note": "immediate-only target (pushed at 0x72B8B): clean start after ret, no lifted code"},
+ {"start": "0x0017AEC0", "note": "immediate-only target (pushed at 0x17B02B): clean start after ret, no lifted code"},
+ {"start": "0x001B7480", "note": "immediate-only target (mov at 0x12925): thunk mov eax,imm; jmp 0x18B216 after ret, no lifted code"},
+ {"start": "0x000408B0", "note": "immediate target after int3 padding, inside the over-long sub_00040378: prologue mov eax,[esp+4]; sub esp,0x10C"},
+ {"start": "0x000BAB10", "note": "immediate target after int3 padding, inside the over-long sub_000BA9C0: prologue sub esp,0x14"},
+ {"start": "0x0012C810", "note": "immediate target after int3 padding, inside the over-long sub_0012C790"},
+ {"start": "0x001B7633", "note": "immediate target after ret: thunk mov eax,imm; jmp 0x18B216"},
+ {"start": "0x001B82C0", "note": "immediate target after ret: thunk mov ecx,imm; jmp 0x7C750"}
+]

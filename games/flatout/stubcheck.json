@@ -1,0 +1,10 @@
+{
+ "0x001CE38F": "XONLINE: loope at 0x1CE371 is a byte of the switch table at 0x1CE370 (dispatch 0x1CE0CC) that sub_001CE014's end runs over",
+ "0x001CE393": "XONLINE: loopne at 0x1CE375, same switch table at 0x1CE370",
+ "0x001CE39F": "XONLINE: loope at 0x1CE381, same switch table at 0x1CE370",
+ "0x001D7692": "XONLINE: jae at 0x1D7673 is a byte of the switch table at 0x1D7662 (jmp [eax*4+0x1D7662] at 0x1D7039)",
+ "0x00231F88": "D3DX data (small integers before the IDAT marker at 0x231F98) decoded as jl at 0x231FD5",
+ "0x00231FA4": "D3DX data after the IDAT marker decoded as jno at 0x231FE9",
+ "0x002654D9": "WMADEC float table at 0x265428 (address stored by 0x256DB0) decoded as jl at 0x265470",
+ "0x00193729": "CRT x87 class check: reached only by jmp at 0x193713 from 0x193701, an entry with no known caller; seeding it splits sub_00193715 (its blocks jump back to 0x19374E). Residual risk if 0x193701 is ever called: watch the log"
+}
