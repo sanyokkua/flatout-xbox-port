@@ -11,6 +11,7 @@ wrong (Harry Potter CoS: a tail jump to such an exit froze the game at the next 
   code      outside every function but in a code section: real code, seed it
   mid-insn  inside an instruction of a detected function: a misdecode, harmless
   pad       int3 alignment padding (reached only from a misdecoded jump table): harmless
+  table     reached only from a jump table decoded as code (TABLE_MISDECODE, reviewed): harmless
   data      outside the code sections, or past a section's raw size (zero fill): harmless
 Exits 1 when any stub is real code. Seeding one can split a function and turn its internal jumps into new
 stubs: regenerate (engine/tools/regen.sh) and run this again until it passes.
@@ -20,8 +21,8 @@ import bisect, glob, json, os, re, struct, sys
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-XBE = os.environ.get("NFSU1_XBE", os.path.join(R, "game/extracted/default.xbe"))
-GEN = os.environ.get("NFSU1_GEN_DIR", os.path.join(R, "engine/gen"))
+XBE = os.environ.get("NFSU2_XBE", os.path.join(R, "game/extracted/default.xbe"))
+GEN = os.environ.get("NFSU2_GEN_DIR", os.path.join(R, "engine/gen"))
 FUNCS = os.path.join(R, "engine/xboxrecomp/tools/disasm/output/functions.json")
 CODE_SECTIONS = {".text", "D3D", "XGRPH", "DSOUND", "XPP"}   # the title's code and the linked XDK libraries
 
@@ -61,6 +62,12 @@ for path in glob.glob(os.path.join(GEN, "recomp_0*.c")):
             refs.setdefault(t, set()).add(cur or "?")
 stubs = re.findall(r"0x([0-9A-F]+): (?:not detected|ret \d+) \*/",
                    open(os.path.join(GEN, "recomp_stubs_unresolved.c")).read())
+# Reviewed stubs reached only from bytes the lifter decoded out of a jump table (unreachable code after an indirect
+# jump and its cases' returns), each with the reason. Kept short: every entry was disassembled by hand.
+TABLE_MISDECODE = {
+    0x00257295: "sub_002571EC: its jump table at 0x257241 and index bytes at 0x257279, decoded as code, read as "
+                "`jb 0x257295`; the real code there is the setter at 0x257291 (seeded)",
+}
 real = 0
 for a in (int(x, 16) for x in stubs):
     i = bisect.bisect_right(starts, a) - 1
@@ -72,6 +79,8 @@ for a in (int(x, 16) for x in stubs):
         kind = "code" if any(lo <= a < hi for lo, hi in code) and read(secs, a, 1) else "data"
     if kind in ("BOUNDARY", "code") and read(secs, a, 1) == b"\xcc":
         kind = "pad"
+    if kind in ("BOUNDARY", "code") and a in TABLE_MISDECODE:
+        kind = "table"
     real += kind in ("BOUNDARY", "code")
     ins = [f"{x.mnemonic} {x.op_str}" for x, _ in zip(md.disasm(read(secs, a, 16), a), range(2))]
     print(f"{a:#010x} {kind:8} from {','.join(sorted(refs.get('sub_%08X' % a, [])))} | {' ; '.join(ins)}")
