@@ -7,6 +7,7 @@
 #define RECOMP_GENERATED_CODE 1   /* the register names (eax, esp, ...) */
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "recomp_funcs.h"
 #include "xdk/xdk_hooks.h"
 
@@ -60,6 +61,142 @@ void sub_0015D970(void)
     if (on && (n++ < 3000 || n % 500 == 0))
         fprintf(stderr, "[timer] #%u obj %08x from %08x ms %d total %u\n", n, obj, from, (int)MEM32(obj + 0x14),
                 MEM32(obj + 0x10));
+}
+
+/* The game's fatal error (cdecl printf-style: format, args). It formats into a stack buffer and stops at `int3`, a
+ * debugger break that ends the game on a console; lifted, the `int3` does nothing and the game carries on past an
+ * error it never survives on hardware ("Cannot lock vertex buffers", then a copy to address 0). Logged here, with the
+ * format and the first arguments, so the cause is in the log and not the later crash. */
+extern void sub_001479C0_gen(void);
+void sub_001479C0(void)
+{
+    uint32_t fmt = MEM32(esp + 4);
+    fprintf(stderr, "[fatal] game error at %08x: \"%.200s\" (args %08x %08x %08x)\n", MEM32(esp),
+            fmt ? (const char *)XBOX_PTR(fmt) : "(null)", MEM32(esp + 8), MEM32(esp + 12), MEM32(esp + 16));
+    sub_001479C0_gen();
+}
+
+/* The track loader (geometry/track_geom_w%i.xbx, lightmaps, data/settings/lods.ini). FO1_PROBE_LOAD=1 (research)
+ * logs each call: who called it and its arguments, with any that point at text. */
+static const char *probe_str(uint32_t va)
+{
+    const char *p;
+    int i;
+    if (va < 0x10000u || va >= 0x80000000u)
+        return "";
+    p = (const char *)XBOX_PTR(va);
+    for (i = 0; i < 4; i++)
+        if (p[i] < 32 || p[i] > 126)
+            return "";
+    return p;
+}
+
+extern void sub_00120840_gen(void);
+void sub_00120840(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *e = getenv("FO1_PROBE_LOAD");
+        on = e && *e == '1';
+    }
+    if (on)
+        fprintf(stderr, "[load] track loader this %08x from %08x args %08x \"%.60s\" %08x \"%.60s\" %08x %08x\n", ecx,
+                MEM32(esp), MEM32(esp + 4), probe_str(MEM32(esp + 4)), MEM32(esp + 8), probe_str(MEM32(esp + 8)),
+                MEM32(esp + 12), MEM32(esp + 16));
+    sub_00120840_gen();
+    if (on)
+        fprintf(stderr, "[load] track loader returned %08x\n", eax);
+}
+
+/* Lua 5.0's luaD_throw (cdecl L, errcode): longjmps to the innermost protected call, L->errorJmp at +0x50.
+ * FO1_PROBE_LOAD=1 logs the error and its message, the value on top of the Lua stack (L->top at +8; a TObject is
+ * {int tt; Value v}, tt 4 a string; a TString's text follows its 16-byte header). */
+extern void sub_0012C050_gen(void);
+void sub_0012C050(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *e = getenv("FO1_PROBE_LOAD");
+        on = e && *e == '1';
+    }
+    if (on) {
+        uint32_t L = MEM32(esp + 4), top = MEM32(L + 8), ts = 0;
+        if (top >= 8 && MEM32(top - 8) == 4)
+            ts = MEM32(top - 4);
+        fprintf(stderr, "[lua] error %u from %08x: \"%.200s\"\n", MEM32(esp + 8), MEM32(esp),
+                ts ? (const char *)XBOX_PTR(ts + 16) : "(not a string)");
+    }
+    sub_0012C050_gen();
+}
+
+/* Lua's luaG_typeerror (cdecl L, o, op). FO1_PROBE_LOAD=1 logs the value (TObject {tt; value}, numbers are floats
+ * here), the running Lua function (L->ci at +0x14; CallInfo {base, top, state, savedpc, pc*}; the closure sits just
+ * below base, its Proto at +0xC: code +0xC, source +0x20, sizecode +0x2C, lineDefined +0x3C) and the instructions
+ * up to the failing one. Lua 5.0 layouts, checked against this binary where it reads them. */
+static int probe_on(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *e = getenv("FO1_PROBE_LOAD");
+        on = e && *e == '1';
+    }
+    return on;
+}
+
+static int guest_ok(uint32_t va)
+{
+    return va >= 0x10000u && va < 0x80000000u;
+}
+
+extern void sub_00132480_gen(void);
+void sub_00132480(void)
+{
+    if (probe_on()) {
+        uint32_t L = MEM32(esp + 4), o = MEM32(esp + 8), op = MEM32(esp + 12), ci = MEM32(L + 0x14);
+        uint32_t base = guest_ok(ci) ? MEM32(ci) : 0, cl = 0, pr = 0, code = 0, pc = 0, src = 0, n, i;
+        float f;
+        uint32_t raw = MEM32(o + 4);
+        memcpy(&f, &raw, 4);
+        fprintf(stderr, "[lua] typeerror \"%.20s\": tt %u value %08x (%g), slot %d from base\n",
+                guest_ok(op) ? (const char *)XBOX_PTR(op) : "?", MEM32(o), raw, (double)f,
+                guest_ok(base) ? (int)((int32_t)(o - base) / 8) : 99999);
+        if (guest_ok(base) && MEM32(base - 8) == 6)            /* LUA_TFUNCTION */
+            cl = MEM32(base - 4);
+        if (guest_ok(cl) && !MEM8(cl + 6))                      /* a Lua closure */
+            pr = MEM32(cl + 0xC);
+        if (guest_ok(pr)) {
+            static const char *ops[] = { "MOVE", "LOADK", "LOADBOOL", "LOADNIL", "GETUPVAL", "GETGLOBAL", "GETTABLE",
+                "SETGLOBAL", "SETUPVAL", "SETTABLE", "NEWTABLE", "SELF", "ADD", "SUB", "MUL", "DIV", "POW", "UNM",
+                "NOT", "CONCAT", "JMP", "EQ", "LT", "LE", "TEST", "CALL", "TAILCALL", "RETURN", "FORLOOP",
+                "TFORLOOP", "TFORPREP", "SETLIST", "SETLISTO", "CLOSE", "CLOSURE" };
+            uint32_t k = MEM32(pr + 8);
+            code = MEM32(pr + 0xC);
+            if (guest_ok(MEM32(ci + 0x10)))
+                pc = MEM32(MEM32(ci + 0x10));
+            n = guest_ok(pc) && guest_ok(code) ? (pc - code) / 4 : 0;
+            fprintf(stderr, "[lua]   proto %08x code %08x pc %u\n", pr, code, n);
+            for (i = n > 10 ? n - 10 : 0; i <= n; i++) {
+                uint32_t ins = MEM32(code + i * 4), opc = ins & 0x3F, a = ins >> 24, b = (ins >> 15) & 0x1FF,
+                         c = (ins >> 6) & 0x1FF, bx = (ins >> 6) & 0x3FFFF, kv = 0xFFFFFFFFu;
+                if (opc == 1 || opc == 5 || opc == 7)
+                    kv = bx;
+                else if ((opc == 6 || opc == 11 || opc == 9) && c >= 250)
+                    kv = c - 250;
+                fprintf(stderr, "[lua]     %3u %08x %-9s A%u B%u C%u", i, ins, opc < 35 ? ops[opc] : "?", a, b, c);
+                if (kv != 0xFFFFFFFFu && guest_ok(k)) {
+                    uint32_t tt = MEM32(k + kv * 8), v = MEM32(k + kv * 8 + 4);
+                    if (tt == 4 && guest_ok(v))
+                        fprintf(stderr, "  k%u \"%.40s\"", kv, (const char *)XBOX_PTR(v + 16));
+                    else {
+                        memcpy(&f, &v, 4);
+                        fprintf(stderr, "  k%u tt%u %g", kv, tt, (double)f);
+                    }
+                }
+                fprintf(stderr, "\n");
+            }
+        }
+    }
+    sub_00132480_gen();
 }
 
 /* Guest addresses the game's own C code answers for indirect calls (none yet). */

@@ -37,6 +37,13 @@ static void dump_guest_state(void)
 {
     fprintf(stderr, "  guest: eax=%08X ecx=%08X edx=%08X ebx=%08X\n         esi=%08X edi=%08X esp=%08X\n",
             g_eax, g_ecx, g_edx, g_ebx, g_esi, g_edi, g_esp);
+    if (g_fs_base) {        /* the thread's TIB/KPCR: fs:[0x28] is its current thread */
+        const uint8_t *m = (const uint8_t *)(uintptr_t)g_xbox_mem_offset;
+#define FS32(o) (*(const uint32_t *)(m + g_fs_base + (o)))
+        fprintf(stderr, "  fs base %08X: [fs:0] %08X  [fs:4] %08X  [fs:0x20] %08X  [fs:0x28] %08X\n", g_fs_base,
+                FS32(0), FS32(4), FS32(0x20), FS32(0x28));
+#undef FS32
+    }
     if (g_esp >= XBOX_STACK_BASE && g_esp < XBOX_STACK_BASE + XBOX_STACK_SIZE) {
         const uint32_t *sp = (const uint32_t *)((uintptr_t)g_xbox_mem_offset + g_esp);
         uint32_t words = (XBOX_STACK_BASE + XBOX_STACK_SIZE - g_esp) / 4;
