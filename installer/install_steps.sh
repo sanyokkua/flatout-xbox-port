@@ -4,7 +4,7 @@
 # NFS Underground (Xbox): the install script of the porting kit's installer. It ships as kit/bin/install_steps.sh.
 #
 # The installer app runs it with PORT_SOURCE, PORT_APP, PORT_DATA, PORT_SAVES, PORT_LOGS, PORT_KIT, PORT_WORK,
-# PORT_MODE (install|rebuild|reinstall) and PORT_JOBS set, and reads its stdout lines (porting kit,
+# PORT_MODE (install|rebuild|reinstall) and PORT_JOBS set (and PORT_GAME=<games[].id> in a multi-game installer), and reads its stdout lines (porting kit,
 # docs/release-and-installer.md section 2.4): STEP, PROGRESS, CREATED, LOG, ERROR, DONE.
 #
 # Rules this script keeps:
@@ -36,6 +36,8 @@ fail() { echo "ERROR $1"; exit 1; }
 created() { echo "CREATED $1"; }
 make_dir() { [ -d "$1" ] || { created "$1"; mkdir -p "$1" || fail "Could not create $1."; }; }
 run_step() { echo "STEP $1"; "step_$1"; echo "DONE $1"; }
+# "--game <id>" for the kit's Python tools when the installer names the game (multi-game installers), else nothing
+game_args() { [ -n "${PORT_GAME:-}" ] && printf '%s\n' --game "$PORT_GAME"; return 0; }
 player_dir() { echo "$HOME/Library/Application Support/NFS Underground"; }
 
 # Runs a command and passes its stdout lines (PROGRESS, ERROR, ...) on. When it fails, the script ends: with the
@@ -65,15 +67,19 @@ step_clt() {
 step_disc() {
   if [ "$PORT_MODE" = rebuild ]; then
     # the game's files are already in place: check the program the build starts from
-    /usr/bin/python3 -IB "$PORT_KIT/mac/xbe_check.py" "$PORT_DATA/default.xbe" >/dev/null 2>&1 ||
+    /usr/bin/python3 -IB "$PORT_KIT/mac/xbe_check.py" $(game_args) "$PORT_DATA/default.xbe" >/dev/null 2>&1 ||
       fail "The game files in $PORT_DATA are missing or are not the supported disc. Choose Reinstall and pick your disc image again."
     return 0
   fi
   # the probe already said ok when the disc was chosen; the player may have swapped the file since
-  local answer verdict message
+  local answer verdict message game
   answer="$(/usr/bin/python3 -IB "$PORT_KIT/bin/probe" "$PORT_SOURCE")" ||
     fail "The disc image could not be read. Check that the file is still there and try again."
   verdict="$(printf '%s' "$answer" | /usr/bin/python3 -IB -c 'import json,sys; print(json.load(sys.stdin)["verdict"])')"
+  game="$(printf '%s' "$answer" | /usr/bin/python3 -IB -c 'import json,sys; print(json.load(sys.stdin).get("game_id", ""))')"
+  if [ -n "${PORT_GAME:-}" ] && [ "$verdict" = ok ] && [ "$game" != "$PORT_GAME" ]; then
+    fail "This disc image now holds another game than the one chosen. Start the installer again and pick your disc image."
+  fi
   if [ "$verdict" != ok ]; then
     message="$(printf '%s' "$answer" | /usr/bin/python3 -IB -c 'import json,sys; print(json.load(sys.stdin).get("message", ""))')"
     fail "${message:-That disc image is not the one this port supports.}"
@@ -86,7 +92,7 @@ step_copy() {
   trap 'rm -rf "$PORT_DATA.part"; exit 143' TERM INT
   [ -e "$PORT_DATA" ] || created "$PORT_DATA"
   run_relayed "The game files could not be copied from the disc image." \
-    /usr/bin/python3 -IB "$PORT_KIT/mac/copy_disc.py" "$PORT_SOURCE" "$PORT_DATA"
+    /usr/bin/python3 -IB "$PORT_KIT/mac/copy_disc.py" $(game_args) "$PORT_SOURCE" "$PORT_DATA"
   trap - TERM INT
 }
 
