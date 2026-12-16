@@ -125,7 +125,7 @@ public final class InstallerSession {
     public func install(_ request: InstallRequest, sink: (SessionEvent) -> Void) -> RunOutcome {
         let fm = FileManager.default
         let t = request.targets
-        if let why = t.overlap() { sink(.ended(.failed(why))); sink(.rollbackFinished); return .failed(why) }
+        if let why = t.overlap() ?? otherGamesOverlap(t) { sink(.ended(.failed(why))); sink(.rollbackFinished); return .failed(why) }
         // the folders the targets sit in belong to the player's Mac: made here, never recorded, never removed
         for p in [t.app, t.data, t.saves, t.logs] {
             try? fm.createDirectory(at: URL(fileURLWithPath: p).deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -284,6 +284,29 @@ public final class InstallerSession {
     }
 
     // MARK: every game
+
+    /// A plain message when a target is the same as, inside, or around another game's player folder or recorded
+    /// targets: then this game's install, rollback or Remove could reach that game's files. nil when they are apart.
+    public func otherGamesOverlap(_ t: ResolvedTargets) -> String? {
+        let mine = [("app", t.app), ("game data", t.data), ("saves", t.saves), ("logs", t.logs)]
+        for other in config.games where other != game {
+            var theirs = [other.playerFolder(home: home).path]
+            switch InstallerSession(config: config, game: other, resources: resources, home: home).existingInstall() {
+            case .manifest(let m), .legacy(let m): theirs += [m.targets.app, m.targets.data, m.targets.saves, m.targets.logs]
+            default: break
+            }
+            for (name, path) in mine {
+                let a = PathGuard.normalize(path)
+                for p in theirs {
+                    let b = PathGuard.normalize(p)
+                    if a == b || a.hasPrefix(b + "/") || b.hasPrefix(a + "/") {
+                        return "The \(name) folder \(path) overlaps the folders of \(other.title). Choose a different place."
+                    }
+                }
+            }
+        }
+        return nil
+    }
 
     /// Each game of the config with what is installed of it, in the config's order.
     public static func installs(config: PortConfig, resources: URL, home: URL,

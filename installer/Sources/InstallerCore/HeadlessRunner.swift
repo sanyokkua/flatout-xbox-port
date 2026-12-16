@@ -29,8 +29,9 @@ public enum HeadlessRunner {
                              overrides: overrides)
         }
         let action = v("ACTION") ?? "install"
+        guard ["install", "rebuild", "remove"].contains(action) else { out("error: unknown action \(action)"); return 2 }
         let known = config.games.map(\.id).joined(separator: ", ")
-        let wanted = v("GAME")
+        let wanted = config.isMultiGame ? v("GAME") : nil      // one game: nothing to choose
         if let w = wanted, config.game(w) == nil {
             out("error: \(config.prefix)_GAME=\(w) is not a game of this installer. Known: \(known)"); return 2
         }

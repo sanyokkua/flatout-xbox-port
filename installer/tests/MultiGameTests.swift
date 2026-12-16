@@ -251,6 +251,27 @@ struct MultiGameHeadlessTests {
         #expect(code4 == 0, "\(lines4)")
     }
 
+    @Test func targetsInsideAnotherGamesFoldersAreRefused() throws {
+        let r = Rig()
+        #expect(try r.run(["TR_IMPORT_ISO": r.disc("ONE")]).code == 0)
+        let onePlayer = r.snapshot(r.player("Racer One"))
+        for data in [r.player("Racer One") + "/game", r.player("Racer One") + "/other", r.player("Racer One") + "/game/sub",
+                     r.player("Racer One")] {
+            let (code, lines) = try r.run(["TR_IMPORT_ISO": r.disc("TWO"), "TR_DATA_DIR": data])
+            #expect(code == 3, "\(data): \(lines)")
+            #expect(lines.contains { $0.hasPrefix("failed: ") && $0.contains("Racer One") }, "\(lines)")
+            #expect(r.snapshot(r.player("Racer One")) == onePlayer)
+        }
+        #expect(!r.d.exists(r.player("Racer Two") + "/install.json"))
+    }
+
+    @Test func anUnknownActionIsRefusedFirst() throws {
+        let r = Rig()
+        let (code, lines) = try r.run(["TR_ACTION": "rebiuld"])
+        #expect(code == 2)
+        #expect(lines.contains("error: unknown action rebiuld"))
+    }
+
     @Test func installsListsEachGame() throws {
         let r = Rig()
         #expect(try r.run(["TR_IMPORT_ISO": r.disc("TWO")]).code == 0)

@@ -67,7 +67,12 @@ final class AppState: ObservableObject {
 
     // MARK: choose
 
+    /// A disc can be chosen only on the Choose and What we found screens, one at a time (a drop while the probe runs is
+    /// ignored), so a late answer can never swap the game under a running install.
+    private var canChoose: Bool { !probing && !showList && (model.screen == .choose || model.screen == .found) }
+
     func choose(_ url: URL) {
+        guard canChoose else { return }
         chooseError = nil
         var isDir: ObjCBool = false
         FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
@@ -91,6 +96,7 @@ final class AppState: ObservableObject {
     /// The probe's game picks the session: its targets, its player folder. A game that is installed already
     /// goes to its Already installed screen.
     private func found(source: String, probe: ProbeResult) {
+        guard !showList, model.screen == .choose || model.screen == .found else { return }
         var probe = probe
         if probe.canContinue {
             if let g = config.game(for: probe) {
