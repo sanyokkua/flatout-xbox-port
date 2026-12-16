@@ -37,7 +37,8 @@ created() { echo "CREATED $1"; }
 make_dir() { [ -d "$1" ] || { created "$1"; mkdir -p "$1" || fail "Could not create $1."; }; }
 run_step() { echo "STEP $1"; "step_$1"; echo "DONE $1"; }
 # "--game <id>" for the kit's Python tools when the installer names the game (multi-game installers), else nothing
-game_args() { [ -n "${PORT_GAME:-}" ] && printf '%s\n' --game "$PORT_GAME"; return 0; }
+GAME_ARGS=()
+[ -n "${PORT_GAME:-}" ] && GAME_ARGS=(--game "$PORT_GAME")
 player_dir() { echo "$HOME/Library/Application Support/NFS Underground"; }
 
 # Runs a command and passes its stdout lines (PROGRESS, ERROR, ...) on. When it fails, the script ends: with the
@@ -67,7 +68,7 @@ step_clt() {
 step_disc() {
   if [ "$PORT_MODE" = rebuild ]; then
     # the game's files are already in place: check the program the build starts from
-    /usr/bin/python3 -IB "$PORT_KIT/mac/xbe_check.py" $(game_args) "$PORT_DATA/default.xbe" >/dev/null 2>&1 ||
+    /usr/bin/python3 -IB "$PORT_KIT/mac/xbe_check.py" ${GAME_ARGS[@]+"${GAME_ARGS[@]}"} "$PORT_DATA/default.xbe" >/dev/null 2>&1 ||
       fail "The game files in $PORT_DATA are missing or are not the supported disc. Choose Reinstall and pick your disc image again."
     return 0
   fi
@@ -92,7 +93,7 @@ step_copy() {
   trap 'rm -rf "$PORT_DATA.part"; exit 143' TERM INT
   [ -e "$PORT_DATA" ] || created "$PORT_DATA"
   run_relayed "The game files could not be copied from the disc image." \
-    /usr/bin/python3 -IB "$PORT_KIT/mac/copy_disc.py" $(game_args) "$PORT_SOURCE" "$PORT_DATA"
+    /usr/bin/python3 -IB "$PORT_KIT/mac/copy_disc.py" ${GAME_ARGS[@]+"${GAME_ARGS[@]}"} "$PORT_SOURCE" "$PORT_DATA"
   trap - TERM INT
 }
 

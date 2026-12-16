@@ -40,9 +40,12 @@ class ProbeCase(unittest.TestCase):
         })
         return result
 
-    def image(self, xbe, name="game.iso"):
+    # the other top-level names of the test games' copy lists, so an image is complete unless a test says otherwise
+    REST = {"first.bin": b"x", "Data": {"x.bin": b"x"}, "second.bin": b"x"}
+
+    def image(self, xbe, name="game.iso", rest=None):
         path = self.root / name
-        tree = {} if xbe is None else {"default.xbe": xbe}
+        tree = {} if xbe is None else dict(self.REST if rest is None else rest, **{"default.xbe": xbe})
         B.write_image(path, B.build(tree)[0])
         return path
 
@@ -85,6 +88,13 @@ class KitTests(ProbeCase):
         self.assertEqual((result["platform"], result["region"], result["edition"]), ("Xbox", "USA", "title 12340001"))
         self.assertEqual((result["kind"], result["size_bytes"]), ("image", image.stat().st_size))
         self.assertEqual(result["hash"], {"file": "default.xbe", "algo": "sha1", "value": hashlib.sha1(xbe).hexdigest()})
+
+    def test_an_image_without_a_listed_item_is_incomplete(self):
+        rest = dict(self.REST)
+        del rest["first.bin"]
+        result = self.run_probe(self.image(B.fake_xbe(TITLE_ID, SECTIONS), rest=rest))
+        self.assertEqual((result["verdict"], result["game_id"]), ("incomplete", "first"))
+        self.assertEqual((result["expected"], result["missing"]), (COPY, ["first.bin"]))
 
     def test_second_title_id_is_not_ready(self):
         result = self.run_probe(self.image(B.fake_xbe(TITLE_ID + 1, SECTIONS)))
@@ -159,7 +169,7 @@ class KitTests(ProbeCase):
         self.assertEqual(self.run_probe(folder)["verdict"], "unreadable")
 
     def test_cue_bin(self):
-        data, _ = B.build({"default.xbe": B.fake_xbe(TITLE_ID, SECTIONS)})
+        data, _ = B.build(dict(self.REST, **{"default.xbe": B.fake_xbe(TITLE_ID, SECTIONS)}))
         binary = self.root / "game.bin"
         binary.write_bytes(B.to_raw(data))
         cue = self.root / "game.cue"

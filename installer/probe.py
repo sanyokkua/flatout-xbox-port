@@ -75,7 +75,9 @@ def probe_image(path, games):
     size = os.path.getsize(path)
     try:
         with xdvdfs.open_disc(path) as disc:
-            files = {e.path.lower(): e for e in disc.walk() if not e.is_dir}
+            entries = disc.walk()
+            files = {e.path.lower(): e for e in entries if not e.is_dir}
+            top = {e.path.split("/")[0].lower() for e in entries}
             entry = files.get(MAIN_EXE)
             if entry is None:
                 return result("not_platform", kind=kind, size_bytes=size, message="This is an Xbox disc, but it has no "
@@ -88,7 +90,7 @@ def probe_image(path, games):
         if e.not_xdvdfs:
             return result("not_platform", kind=kind, size_bytes=size, message=NOT_IMAGE)
         return result("unreadable", kind=kind, size_bytes=size, message="%s. Check that the whole image was copied." % str(e).rstrip("."))
-    return judge_xbe(data, games, kind=kind, size_bytes=size)
+    return judge_xbe(data, games, top=top, kind=kind, size_bytes=size)
 
 
 def probe_folder(path, games):
