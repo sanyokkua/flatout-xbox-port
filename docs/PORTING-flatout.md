@@ -51,7 +51,24 @@ and checked by disassembly.
 
 ## Boot
 
-To come.
+Runs with a throwaway HOME, 40 s each, under the workspace game lock. `FO1_PROBE_TIMER=1` logs the game's timer.
+
+| Run | Reached | Stopped by | Fix |
+|---|---|---|---|
+| boot1 (2026-12-16) | kernel start, TDATA/UDATA folders, D3D device and the first pushbuffers, Metal renderer, display mode 640x480, `flatout.bfs` opened and its index read | `[ICALL] Failed to resolve VA 0x0026AF04`, then a fault at guest 0x7FFE0000 in `sub_0012D400` | 9 seeds (below) |
+
+**Functions reached only through data.** XPP's USB device-driver table (0x26AC80..0x26AF04, data at the start of
+the XPP section) holds callbacks the disassembler never saw: 0x26AF04 has no code reference at all, and seven more
+(0x26B7FF, 0x26C273, 0x26C2C5, 0x26C6A8, 0x26CCC7, 0x26F4DE, 0x2722D1) start right after a `ret` and were merged
+into the function before them. A vtable at 0x2A57D8 has one more (0x142480). All 9 are seeds now; stubcheck stays at
+0 real stubs. `tools/ptrscan.py <id>` lists such starts (aligned pointers in data, or in code outside every function,
+to a clean start after a `ret` or padding); it finds all 9 when they are not seeded and leaves 44 candidates that are
+plain numbers in library data or case tables of functions the lifter split. Run it after every relift and review
+new lines.
+
+**Open from boot1:** `guest_vmem: failed to commit 0x7074001000` (the extended area above RAM, which `boot.c` turns
+on for every game as NFSU needed it): the game's allocation fell back to the normal heap, so it is not what stopped
+the boot. `in`/`out` port access in D3D (0x1BFF1D, 0x1C0E30) and `wbinvd` run as no-ops.
 
 ## For the kit back-port (open)
 

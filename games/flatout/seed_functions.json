@@ -9,5 +9,14 @@
  {"start": "0x000BAB10", "note": "immediate target after int3 padding, inside the over-long sub_000BA9C0: prologue sub esp,0x14"},
  {"start": "0x0012C810", "note": "immediate target after int3 padding, inside the over-long sub_0012C790"},
  {"start": "0x001B7633", "note": "immediate target after ret: thunk mov eax,imm; jmp 0x18B216"},
- {"start": "0x001B82C0", "note": "immediate target after ret: thunk mov ecx,imm; jmp 0x7C750"}
+ {"start": "0x001B82C0", "note": "immediate target after ret: thunk mov ecx,imm; jmp 0x7C750"},
+ {"start": "0x0026AF04", "note": "XPP USB device-driver table entry (pointers at 0x26AD6C, 0x26AD84): push ebp; mov ebp,esp after zero padding, no code reference; its icall failed in the first boot (2026-12-16)"},
+ {"start": "0x0026CCC7", "note": "XPP USB device-driver table entry (pointer at 0x0026AD70); starts after a ret, so the lifter merged it into the function before"},
+ {"start": "0x0026C6A8", "note": "XPP USB device-driver table entry (pointer at 0x0026AD74); starts after a ret, so the lifter merged it into the function before"},
+ {"start": "0x0026C273", "note": "XPP USB device-driver table entry (pointer at 0x0026AD14); starts after a ret, so the lifter merged it into the function before"},
+ {"start": "0x0026C2C5", "note": "XPP USB device-driver table entry (pointer at 0x0026AD5C); starts after a ret, so the lifter merged it into the function before"},
+ {"start": "0x0026B7FF", "note": "XPP USB device-driver table entry (pointer at 0x0026ADB4); starts after a ret, so the lifter merged it into the function before"},
+ {"start": "0x0026F4DE", "note": "XPP USB device-driver table entry (pointer at 0x0026ADB8); starts after a ret, so the lifter merged it into the function before"},
+ {"start": "0x002722D1", "note": "XPP USB device-driver table entry (pointer at 0x0026AEA4); starts after a ret, so the lifter merged it into the function before"},
+ {"start": "0x00142480", "note": "vtable entry (table at 0x2A57D8): starts after the ret at 0x14247F, merged into sub_001422E0 by the lifter"}
 ]
