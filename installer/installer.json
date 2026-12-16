@@ -1,7 +1,7 @@
 {
-  "schema": 1,
-  "title": "NFS Underground", "prefix": "NFSU1", "platform": "Xbox",
-  "version": "0.2.0", "bundle_id": "io.github.sanyokkua.nfsu1.installer",
+  "schema": 2,
+  "title": "FlatOut", "prefix": "FLATOUT", "platform": "Xbox",
+  "version": "0.1.0", "bundle_id": "io.github.sanyokkua.flatout-xbox.installer",
   "accepts": { "extensions": ["iso", "xiso", "bin", "cue"], "folders": true },
   "probe": "kit/bin/probe", "install": "kit/bin/install_steps.sh",
   "steps": [
@@ -13,12 +13,10 @@
     { "id": "app", "title": "Build the app", "weight": 4 },
     { "id": "finish", "title": "Finish", "weight": 2 }
   ],
-  "targets": {
-    "app":   { "default": "/Applications/{title}.app", "changeable": true },
-    "data":  { "default": "~/Library/Application Support/{title}/game", "changeable": true },
-    "saves": { "default": "~/Library/Application Support/{title}/saves", "changeable": true },
-    "logs":  { "default": "~/Library/Application Support/{title}/logs", "changeable": true }
-  },
-  "space_needed_mb": 2500,
-  "legacy_install": { "marker": "~/Library/Application Support/{title}/game/default.xbe", "keep": ["UDATA", "TDATA"] }
+  "games": [
+    { "id": "flatout", "title": "FlatOut", "prefix": "FO1",
+      "bundle_id": "io.github.sanyokkua.flatout-xbox.flatout", "space_needed_mb": 3500 },
+    { "id": "flatout2", "title": "FlatOut 2", "prefix": "FO2",
+      "bundle_id": "io.github.sanyokkua.flatout-xbox.flatout2", "space_needed_mb": 3500 }
+  ]
 }
