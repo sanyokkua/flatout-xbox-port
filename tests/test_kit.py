@@ -79,5 +79,19 @@ class Commands(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(lib.name)), ["libx.a", "liby.a", "src_boot.c.o"])
 
 
+
+class GameFiles(unittest.TestCase):
+    def test_game_files_go_into_the_folder_main_made_fresh(self):
+        with tempfile.TemporaryDirectory() as k:
+            kit.fresh_dir(os.path.join(k, "games", "flatout", "lift"))   # as main() does first
+            kit.copy_game_files("flatout", k)
+            self.assertEqual(sorted(os.listdir(os.path.join(k, "games", "flatout", "lift"))), sorted(kit.GAME_FILES))
+
+    def test_object_names_hold_no_builder_folder(self):
+        # sources outside engine/ (games/<id>/) are built under their absolute path
+        rel = "CMakeFiles/foo_recomp.dir/Users/someone/repo/games/foo/hooks.c.o"
+        self.assertEqual(kit.object_name(rel, "foo_recomp"), "games_foo_hooks.c.o")
+        self.assertEqual(kit.object_name("CMakeFiles/foo_recomp.dir/src/boot.c.o", "foo_recomp"), "src_boot.c.o")
+
 if __name__ == "__main__":
     unittest.main()

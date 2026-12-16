@@ -63,7 +63,7 @@ def copy_lifter(kit):
 
 def copy_game_files(game, kit, repo=REPO):
     dest = os.path.join(kit, "games", game, "lift")
-    os.makedirs(dest)
+    os.makedirs(dest, exist_ok=True)
     for name in GAME_FILES:
         shutil.copy2(os.path.join(repo, "games", game, name), dest)
 
@@ -107,13 +107,23 @@ def link_words(commands):
     return words[1:cut] + words[cut + 2:]
 
 
+def object_name(path, target):
+    """The kit's name of a build object: its path under the target's folder, with no builder folder in it (sources
+    outside engine/, the game's own, are built under their absolute path)."""
+    rel = path.split(target + ".dir/")[-1]
+    cut = ("/" + rel).rfind("/games/")
+    if cut >= 0:
+        rel = rel[cut:]
+    return rel.replace("/", "_")
+
+
 def copy_link_inputs(build, lib, words, target, game):
     """Copy the objects and archives the link needs into lib/; return the rewritten link arguments."""
     objects, rest, archives = [], [], {}
     for w in words:
         if w.endswith(".o"):
             if "/gen/" not in w:
-                name = w.split(target + ".dir/")[-1].replace("/", "_")
+                name = object_name(w, target)
                 shutil.copy2(os.path.join(build, w), os.path.join(lib, name))
                 objects.append("@KIT@/games/%s/lib/%s" % (game, name))
             continue
