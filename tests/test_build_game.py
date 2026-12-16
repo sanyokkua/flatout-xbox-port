@@ -74,5 +74,34 @@ class LiftProgress(unittest.TestCase):
         self.assertEqual(out[-1], "rc=3")
 
 
+class LiftEnv(unittest.TestCase):
+    def kit(self, text):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        if text is not None:
+            os.makedirs(os.path.join(tmp.name, "games", "g1", "lift"))
+            with open(os.path.join(tmp.name, "games", "g1", "lift", "lift.env"), "w") as f:
+                f.write(text)
+        return tmp.name
+
+    def test_the_game_name_and_mmio_sections_come_from_the_kit(self):
+        code, out = bash('load_lift_env "%s" g1; echo "$GAME_NAME|$MMIO_SECTIONS"' %
+                         self.kit('GAME_NAME="Some Game"\nMMIO_SECTIONS="A,B"\n'))
+        self.assertEqual((code, out), (0, ["Some Game|A,B"]))
+
+    def test_a_missing_or_nameless_lift_env_is_an_error_line(self):
+        for text in (None, "MMIO_SECTIONS=A\n"):
+            code, out = bash('load_lift_env "%s" g1' % self.kit(text))
+            self.assertEqual(code, 1)
+            self.assertTrue(out[0].startswith("ERROR "), out)
+
+
+class Usage(unittest.TestCase):
+    def test_the_old_argument_lists_are_refused(self):
+        for args in (["translate", "kit", "x.xbe", "work"], ["compile", "kit", "libs", "work", "out"]):
+            r = subprocess.run(["/bin/bash", SCRIPT] + args, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

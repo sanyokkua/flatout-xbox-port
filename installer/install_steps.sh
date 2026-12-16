@@ -1,10 +1,10 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 sanyokkua and contributors
-# NFS Underground (Xbox): the install script of the porting kit's installer. It ships as kit/bin/install_steps.sh.
+# The install script of the porting kit's installer. It ships as kit/bin/install_steps.sh.
 #
 # The installer app runs it with PORT_SOURCE, PORT_APP, PORT_DATA, PORT_SAVES, PORT_LOGS, PORT_KIT, PORT_WORK,
-# PORT_MODE (install|rebuild|reinstall) and PORT_JOBS set (and PORT_GAME=<games[].id> in a multi-game installer), and reads its stdout lines (porting kit,
+# PORT_MODE (install|rebuild|reinstall) and PORT_JOBS set (and PORT_GAME=<games[].id>), and reads its stdout lines (porting kit,
 # docs/release-and-installer.md section 2.4): STEP, PROGRESS, CREATED, LOG, ERROR, DONE.
 #
 # Rules this script keeps:
@@ -13,33 +13,28 @@
 #    app is built in PORT_WORK and swapped into PORT_APP as the very last action.
 set -u
 
-# Old settings.ini key (0.1.x) -> new key of the overlay menu ("old new" per entry; the values stay). Used by
-# migrate_settings in the finish step. The new names come from the overlay's options (engine/src/overlay).
-SETTINGS_MAP=(
-  "fullscreen NFSU2_FULLSCREEN"
-  "screen NFSU2_SCREEN"
-  "gamma NFSU2_GAMMA"
-  "effects NFSU2_EFFECTS"
-  "volume NFSU2_VOLUME"
-  "keyboard NFSU2_KEYBOARD"
-  "fps_counter NFSU2_FPS_COUNTER"
-)
-
-# Keys whose meaning went away; migrate_settings drops their lines. The frame rate (0.1.x "fps", later
-# NFSU2_FPS_CAP; its default was 60): the game now always runs at the Xbox's 30 fps (the step lock), and 60 fps is a
-# Tweak (NFSU2_FPS60) that changes the game, so an old 60 must not turn it on.
-SETTINGS_DROPPED=(fps NFSU2_FPS_CAP)
-
 APP_VERSION_FILE="VERSION"
 
 fail() { echo "ERROR $1"; exit 1; }
 created() { echo "CREATED $1"; }
 make_dir() { [ -d "$1" ] || { created "$1"; mkdir -p "$1" || fail "Could not create $1."; }; }
 run_step() { echo "STEP $1"; "step_$1"; echo "DONE $1"; }
-# "--game <id>" for the kit's Python tools when the installer names the game (multi-game installers), else nothing
+# The game: PORT_GAME, or the only game in the kit that has a lift/ folder (a ready game).
+# GAME_ARGS is "--game <id>" for the kit's Python tools when the installer names the game, else nothing.
+GAME="${PORT_GAME:-}"
 GAME_ARGS=()
-[ -n "${PORT_GAME:-}" ] && GAME_ARGS=(--game "$PORT_GAME")
-player_dir() { echo "$HOME/Library/Application Support/NFS Underground"; }
+[ -n "$GAME" ] && GAME_ARGS=(--game "$GAME")
+resolve_game() {
+  [ -n "$GAME" ] && return 0
+  local dir found=()
+  for dir in "$PORT_KIT"/games/*/; do
+    [ -d "${dir}lift" ] && found+=("$(basename "$dir")")
+  done
+  [ "${#found[@]}" -eq 1 ] ||
+    fail "The installer did not say which game to build, and the kit holds ${#found[@]} ready games (it needs exactly one)."
+  GAME="${found[0]}"
+  GAME_ARGS=(--game "$GAME")
+}
 
 # Runs a command and passes its stdout lines (PROGRESS, ERROR, ...) on. When it fails, the script ends: with the
 # command's own ERROR line, or with the message given as the first argument when it printed none.
@@ -100,13 +95,13 @@ step_copy() {
 step_translate() {
   make_dir "$PORT_WORK"
   run_relayed "The game's program could not be translated." \
-    bash "$PORT_KIT/mac/build_game.sh" translate "$PORT_KIT" "$PORT_DATA/default.xbe" "$PORT_WORK"
+    bash "$PORT_KIT/mac/build_game.sh" translate "$PORT_KIT" "$GAME" "$PORT_DATA/default.xbe" "$PORT_WORK"
 }
 
 step_compile() {
   make_dir "$PORT_WORK"
-  NFSU1_BUILD_JOBS="${PORT_JOBS:-}" run_relayed "The game code could not be compiled." \
-    bash "$PORT_KIT/mac/build_game.sh" compile "$PORT_KIT" "$PORT_KIT/libs" "$PORT_WORK" "$PORT_WORK/nfsu1"
+  RECOMP_BUILD_JOBS="${PORT_JOBS:-}" run_relayed "The game code could not be compiled." \
+    bash "$PORT_KIT/mac/build_game.sh" compile "$PORT_KIT" "$GAME" "$PORT_KIT/libs" "$PORT_WORK" "$PORT_WORK/$GAME"
 }
 
 step_app() {
@@ -115,91 +110,15 @@ step_app() {
   # a leftover from a run that died without a rollback must not block this one
   rm -rf "$PORT_WORK/app.new"
   make_dir "$PORT_WORK/app.new"
-  local icon="$PORT_WORK/nfsu1.icns"
+  local icon="$PORT_WORK/$GAME.icns"
   echo "PROGRESS 10 Making the icon from the disc's title image"
   if ! bash "$PORT_KIT/mac/make_icon.sh" "$PORT_DATA/default.xbe" "$icon" >/dev/null; then
     echo "LOG No icon could be made; the app gets the plain one."
     icon=-
   fi
   echo "PROGRESS 50 Assembling the app"
-  bash "$PORT_KIT/mac/assemble_app.sh" "$PORT_WORK/nfsu1" "$PORT_KIT/libs" "$icon" "$PORT_WORK/app.new" \
+  bash "$PORT_KIT/mac/assemble_app.sh" "$PORT_KIT/games/$GAME/game.json" "$PORT_WORK/$GAME" "$PORT_KIT/libs" "$icon" "$PORT_WORK/app.new" \
     "$(cat "$PORT_KIT/$APP_VERSION_FILE")" || fail "The app could not be put together."
-}
-
-# The 0.1.x installers kept the game's saves in <data>/UDATA and <data>/TDATA; the game now reads and writes
-# <saves>/xboxrecomp/UDATA and TDATA. Copy, never move, and merge file by file: a file that is already in the new place
-# is never replaced, so a save the player made there stays, and an interrupted copy is finished by the next run.
-# A copy that fails is only logged (this runs after the app swap, and the old files are still where they were).
-migrate_saves() {
-  local name from to file rel copied skipped
-  for name in UDATA TDATA; do
-    from="$PORT_DATA/$name"
-    to="$PORT_SAVES/xboxrecomp/$name"
-    [ -d "$from" ] || continue
-    copied=0; skipped=0
-    while IFS= read -r -d '' file; do
-      rel="${file#"$from"/}"
-      if [ -e "$to/$rel" ]; then skipped=$((skipped + 1)); continue; fi
-      if mkdir -p "$(dirname "$to/$rel")" && cp -p "$file" "$to/$rel.part" && mv "$to/$rel.part" "$to/$rel"; then
-        copied=$((copied + 1))
-      else
-        rm -f "$to/$rel.part"
-        echo "LOG Saves: $file could not be copied to $to/$rel; the old copy is kept and the next Rebuild tries again."
-      fi
-    done < <(find "$from" -type f -print0)
-    echo "LOG Saves: $name: $copied copied to $PORT_SAVES/xboxrecomp, $skipped already there and left as they are (the old files are kept)."
-  done
-}
-
-# The new name of a settings.ini key, or nothing when it keeps its name or is not in the table.
-dropped_key() {
-  local k
-  for k in "${SETTINGS_DROPPED[@]}"; do [ "$k" = "$1" ] && return 0; done
-  return 1
-}
-
-renamed_key() {
-  local entry
-  for entry in "${SETTINGS_MAP[@]}"; do
-    if [ "${entry%% *}" = "$1" ] && [ "${entry#* }" != "$1" ]; then
-      echo "${entry#* }"
-      return 0
-    fi
-  done
-}
-
-# Renames the old keys in a settings.ini. A key whose new name is already in the file is dropped (the new one wins).
-# Safe to run any number of times.
-migrate_settings() {
-  local file="$1" line key new changed=0
-  [ -f "$file" ] || return 0
-  : >"$file.part" || return 0
-  while IFS= read -r line || [ -n "$line" ]; do
-    key="${line%%=*}"
-    if [ "$key" != "$line" ] && dropped_key "$key"; then
-      changed=1
-      echo "LOG Settings: dropped $key (the game runs at the Xbox's 30 fps; 60 fps is now a Tweak)."
-      continue
-    fi
-    if [ "$key" != "$line" ]; then
-      new="$(renamed_key "$key")"
-      if [ -n "$new" ]; then
-        changed=1
-        if grep -q "^$new=" "$file"; then
-          echo "LOG Settings: dropped the old $key line ($new is already set)."
-          continue
-        fi
-        echo "LOG Settings: $key is now $new."
-        line="$new=${line#*=}"
-      fi
-    fi
-    printf '%s\n' "$line" >>"$file.part" || { rm -f "$file.part"; echo "LOG Settings: could not be written, left as they were."; return 0; }
-  done <"$file"
-  if [ "$changed" = 1 ]; then
-    mv "$file.part" "$file" || { rm -f "$file.part"; echo "LOG Settings: could not be replaced, left as they were."; return 0; }
-  else
-    rm -f "$file.part"
-  fi
 }
 
 step_finish() {
@@ -207,9 +126,6 @@ step_finish() {
   find "$PORT_WORK" -mindepth 1 -maxdepth 1 ! -name app.new -exec rm -rf {} +
   [ -d "$PORT_WORK/app.new" ] || fail "The new app was not built."
   swap_app
-  # after the swap, so that nothing in them can cost the player the app
-  migrate_saves
-  migrate_settings "$(player_dir)/player/settings.ini"
 }
 
 # The old app is moved aside inside PORT_WORK, the new one renamed into place, then the old one deleted. Anything that
@@ -234,7 +150,8 @@ swap_app() {
   trap - TERM INT
 }
 
-# when sourced (by the tests), only the functions and the table are defined
+# when sourced (by the tests), only the functions are defined
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0
+resolve_game
 for id in clt disc copy translate compile app finish; do run_step "$id"; done
 exit 0

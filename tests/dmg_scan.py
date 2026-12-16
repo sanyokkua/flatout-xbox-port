@@ -2,13 +2,14 @@
 # Copyright (c) 2026 sanyokkua and contributors
 """Scans a mounted DMG for game code and game data. Used by tests/dmg_no_game_code.sh.
 
-    /usr/bin/python3 -IB tests/dmg_scan.py <mounted DMG folder> <disc: an image, or a folder of extracted files>
+    /usr/bin/python3 -IB tests/dmg_scan.py <mounted DMG folder> <disc>...   (a disc: an image, or a folder of extracted files)
 
-The disc is read through mac/xdvdfs.py when it is an image. Exit 0: clean. Exit 1: at least one FAIL line was printed.
+Give one disc per game in the DMG. A disc is read through mac/xdvdfs.py when it is an image. Exit 0: clean. Exit 1: at least one FAIL line was printed.
 Python 3.9 standard library only.
 """
 import fnmatch
 import hashlib
+import json
 import os
 import re
 import struct
@@ -24,9 +25,10 @@ MIN_DISTINCT = 24             # a window with fewer distinct byte values is padd
 MIN_WINDOW_HITS = 2
 LIFTED_NAMES_LIMIT = 150      # distinct sub_XXXXXXXX names; one lifted chunk has 250 to 400
 KIT_MUST_HAVE = ("kit/bin/probe", "kit/bin/install_steps.sh", "kit/mac/xdvdfs.py", "kit/mac/xbe_check.py",
-                 "kit/mac/copy_disc.py", "kit/lib/link.txt", "kit/lib/cflags.txt")
-BAD_NAMES = ("*.xbe", "*.bin", "*.xmv", "*.awd", "*.bum", "*.btv", "*.bgv", "*.rws", "*.lwd", "*.hwd", "*.m2v", "*.xwb",
-             "*.iso", "*.xiso", "*.icns", "*.pyc", "NFSUNDER", "B3", "recomp_dispatch*", "recomp_*.o", "nfsu2")
+                 "kit/mac/copy_disc.py", "kit/lift/tools", "kit/py/capstone")
+READY_GAME_MUST_HAVE = ("lift/seed_functions.json", "lift/hooks.c", "lift/lift.env", "lib/link.txt", "lib/cflags.txt")
+BAD_NAMES = ("*.xbe", "default.xbe", "*.bin", "*.bfs", "*.fsb", "*.xmv", "*.awd", "*.bum", "*.btv", "*.bgv", "*.rws",
+             "*.lwd", "*.hwd", "*.m2v", "*.xwb", "*.iso", "*.xiso", "*.icns", "*.pyc", "recomp_dispatch*", "recomp_*.o")
 LIFTED_C = "recomp_*.c"
 
 failed = False
@@ -94,8 +96,8 @@ def code_windows(code):
     return [w for w in wins if len(set(w)) >= MIN_DISTINCT]
 
 
-def check_names(files, disc):
-    disc_names = {os.path.basename(p).lower() for p, size in disc.files if size >= MIN_FILE}
+def check_names(files, discs):
+    disc_names = {os.path.basename(p).lower() for disc in discs for p, size in disc.files if size >= MIN_FILE}
     for _, rel in files:
         name = os.path.basename(rel)
         if any(fnmatch.fnmatchcase(name.lower(), pat.lower()) for pat in BAD_NAMES):
@@ -110,22 +112,45 @@ def check_names(files, disc):
 
 def check_kit_layout(files):
     rels = [rel.replace(os.sep, "/") for _, rel in files]
+
+    def has(path):
+        return any(r.endswith("/" + path) or ("/" + path + "/") in r for r in rels)
+
     for want in KIT_MUST_HAVE:
-        if not any(r.endswith("/" + want) for r in rels):
+        if not has(want):
             bad("the kit file is missing: " + want)
+    ready = []
+    for path, rel in files:
+        parts = rel.replace(os.sep, "/").split("/")
+        if parts[-1] == "game.json" and "games" in parts:
+            with open(path) as f:
+                info = json.load(f)
+            if info.get("ready"):
+                ready.append("/".join(parts[:-1]))
+    if not ready:
+        bad("the kit holds no ready game")
+    for folder in ready:
+        for want in READY_GAME_MUST_HAVE:
+            if not any(r == folder + "/" + want or r.startswith(folder + "/" + want + "/") for r in rels):
+                bad("the kit file is missing: %s/%s" % (folder, want))
 
 
-def check_content(files, disc):
+def check_content(files, discs):
     sizes = {}
-    for rel, size in disc.files:
-        if size >= MIN_FILE:
-            h = hashlib.sha1()
-            for block in disc.chunks(rel):
-                h.update(block)
-            sizes.setdefault(size, set()).add(h.hexdigest())
-    xbe = disc.read("default.xbe")
-    code = code_of(xbe)
-    windows = code_windows(code)
+    windows = []
+    code_kb = 0
+    disc_files = 0
+    for disc in discs:
+        disc_files += len(disc.files)
+        for rel, size in disc.files:
+            if size >= MIN_FILE:
+                h = hashlib.sha1()
+                for block in disc.chunks(rel):
+                    h.update(block)
+                sizes.setdefault(size, set()).add(h.hexdigest())
+        code = code_of(disc.read("default.xbe"))
+        windows += code_windows(code)
+        code_kb += len(code) // 1024
     names = re.compile(rb"sub_[0-9A-F]{8}")
     home = os.path.expanduser("~").encode()
     for path, rel in files:
@@ -142,17 +167,17 @@ def check_content(files, disc):
         if home != b"/" and home in data:
             bad("the builder's home folder path in " + rel)
     print("checked %d files against %d disc files and %d code windows (%d KB of executable sections)" %
-          (len(files), len(disc.files), len(windows), len(code) // 1024))
+          (len(files), disc_files, len(windows), code_kb))
 
 
 def main(argv):
-    if len(argv) != 3:
+    if len(argv) < 3:
         sys.exit(__doc__)
-    top, disc = argv[1], Disc(argv[2])
+    top, discs = argv[1], [Disc(d) for d in argv[2:]]
     files = list(dmg_files(top))
-    check_names(files, disc)
+    check_names(files, discs)
     check_kit_layout(files)
-    check_content(files, disc)
+    check_content(files, discs)
     return 1 if failed else 0
 
 

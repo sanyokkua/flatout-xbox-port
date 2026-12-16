@@ -3,13 +3,13 @@
 # Copyright (c) 2026 sanyokkua and contributors
 # Makes the game's program on the player's Mac from their own default.xbe, with Apple's Command Line Tools only.
 #
-#   build_game.sh translate <kit> <default.xbe> <work>
-#   build_game.sh compile   <kit> <libs dir> <work> <out binary>
+#   build_game.sh translate <kit> <game id> <default.xbe> <work>
+#   build_game.sh compile   <kit> <game id> <libs dir> <work> <out binary>
 #
-# <kit> is the folder made by tools/kit.py (lift/, py/, lib/). <libs dir> holds the SDL dylibs.
+# <kit> is the folder made by tools/kit.py (lift/, py/, games/<id>/lift, games/<id>/lib). <libs dir> holds the SDL dylibs.
 # translate: the lifter turns the program into C files in <work>/gen. A finished run leaves <work>/gen/.done.
 # compile:   clang builds every C file into <work>/obj, then the runtime objects are linked in; the result is <out>.
-#            NFSU1_BUILD_JOBS sets the number of parallel compiles (default: the performance cores).
+#            RECOMP_BUILD_JOBS sets the number of parallel compiles (default: the performance cores).
 # stdout:    "PROGRESS <0-100> <text>" lines for the current phase (every 2 s while a tool runs), "LOG <text>" lines (the tools'
 #            own output, compile counts), "ERROR <plain message>" on failure.
 # Exit:      0 done, 1 failed (an ERROR line was printed), 2 wrong usage.
@@ -87,11 +87,22 @@ lift_status() {
     }'
 }
 
+# GAME_NAME and MMIO_SECTIONS of the game, from the lift.env that engine/tools/regen.sh reads too.
+load_lift_env() {
+  local env="$1/games/$2/lift/lift.env"
+  [ -f "$env" ] || die "The kit has no lift settings for the game $2."
+  GAME_NAME="" MMIO_SECTIONS=""
+  # shellcheck source=/dev/null
+  . "$env"
+  [ -n "$GAME_NAME" ] || die "The lift settings of the game $2 name no game."
+}
+
 translate() {
-  local kit="$1" xbe="$2" work="$3"
+  local kit="$1" game="$2" xbe="$3" work="$4"
   [ -f "$xbe" ] || die "The game's program (default.xbe) is missing."
   mkdir -p "$work"
   work="$(absolute "$work")"; kit="$(absolute "$kit")"; xbe="$(absolute "$xbe")"
+  load_lift_env "$kit" "$game"
   if [ ! -f "$work/gen/.done" ]; then
     say 1 "Translating the game's program to C"
     rm -rf "$work/gen" "$work/tk"
@@ -99,22 +110,22 @@ translate() {
     cp -R "$kit/lift/tools" "$kit/lift/templates" "$work/tk/"
     LIFT_LOG="$work/lift.log"; : >"$LIFT_LOG"
     rm -f "$work/gen/recomp_types.h"
-    # The same five tools, in the same order and with the same arguments as the lifter's driver kit/lift/com/tools/regen.sh
-    # (engine/tools/regen.sh in the source tree), run here so that their output can be watched. Only -v is added where it
+    # The same five tools, in the same order and with the same arguments as the lifter's driver
+    # engine/tools/regen.sh in the source tree, run here so that their output can be watched. Only -v is added where it
     # makes the tool report its progress. Keep this in step with regen.sh.
     LIFT_KIT="$kit"; LIFT_WORK="$work"
-    local com="$kit/lift/com" analysis="$work/tk/tools/disasm/output/default_analysis.json"
+    local lift="$kit/games/$game/lift" analysis="$work/tk/tools/disasm/output/default_analysis.json"
     mkdir -p "$(dirname "$analysis")"
     cd "$work/tk" || die "The work folder could not be entered."
     phase "Reading the game's program" other 1 3 \
         lift_py -m tools.xbe_parser "$xbe" --json "$analysis" --quiet &&
     phase "Disassembling the game's program" disasm 3 25 \
-        lift_py -m tools.disasm "$xbe" --seed-functions "$com/config/seed_functions.json" --analysis-json "$analysis" -v &&
+        lift_py -m tools.disasm "$xbe" --seed-functions "$lift/seed_functions.json" --analysis-json "$analysis" -v &&
     phase "Identifying the functions" other 25 28 lift_py -m tools.func_id "$xbe" &&
     phase "Analysing the calling conventions" other 28 30 lift_py -m tools.abi_analysis "$xbe" &&
     phase "Translating the game's functions" recomp 30 99 \
-        lift_py -m tools.recomp "$xbe" --game-name "NFS Underground" --all --split 250 --gen-dir "$work/gen" \
-          --exclude-manual "$com/src/nfsu1_hooks.c" --mmio-sections DSOUND,XPP -v ||
+        lift_py -m tools.recomp "$xbe" --game-name "$GAME_NAME" --all --split 250 --gen-dir "$work/gen" \
+          --exclude-manual "$lift/hooks.c" --mmio-sections "$MMIO_SECTIONS" -v ||
       die "The game's program could not be translated. Details: $(lift_lines | tail -n 2 | tr '\n' ' ')"
     touch "$work/gen/.done"
   fi
@@ -131,17 +142,18 @@ compile_one() {   # run once per source by compile(); CC, WORK are exported
 objects_done() { find "$WORK/obj" -name '*.o' | wc -l | tr -d ' '; }
 
 compile() {
-  local kit libs work out
-  kit="$(absolute "$1")"; libs="$(absolute "$2")"; WORK="$(absolute "$3")"; out="$(absolute "$4")"
+  local kit game libs work out
+  kit="$(absolute "$1")"; game="$2"; libs="$(absolute "$3")"; WORK="$(absolute "$4")"; out="$(absolute "$5")"
+  [ -f "$kit/games/$game/lib/link.txt" ] || die "The kit has no game code libraries for the game $game."
   work="$WORK"
   find_tools
   local sources=("$work"/gen/*.c) total=${#sources[@]}
   [ "$total" -gt 1 ] || die "There is no translated game code to compile."
-  local jobs="${NFSU1_BUILD_JOBS:-}"
+  local jobs="${RECOMP_BUILD_JOBS:-}"
   [ -n "$jobs" ] || jobs="$(/usr/sbin/sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || /usr/sbin/sysctl -n hw.ncpu)"
 
   mkdir -p "$work/obj"
-  { printf '"%s"\n' -isysroot "$SDK" -I "$work/gen"; sed 's/.*/"&"/' "$kit/lib/cflags.txt"; } >"$work/flags.rsp"
+  { printf '"%s"\n' -isysroot "$SDK" -I "$work/gen"; sed 's/.*/"&"/' "$kit/games/$game/lib/cflags.txt"; } >"$work/flags.rsp"
   export CC WORK
   export -f compile_one
   printf '%s\0' "${sources[@]}" | xargs -0 -n 1 -P "$jobs" bash -c 'compile_one "$1"' _ &
@@ -170,7 +182,7 @@ compile() {
   while IFS= read -r line; do
     line="${line//@KIT@/$kit}"
     args+=("${line//@FW@/$libs}")
-  done <"$kit/lib/link.txt"
+  done <"$kit/games/$game/lib/link.txt"
   mkdir -p "$(dirname "$out")"
   "$CXX" -isysroot "$SDK" -arch arm64 -mmacosx-version-min=15.0 -Wl,-headerpad_max_install_names \
       -Wl,-rpath,@executable_path/../Frameworks -o "$out.tmp" "$work"/obj/*.o "${args[@]}" >"$work/link.log" 2>&1 ||
@@ -182,9 +194,9 @@ compile() {
 # when sourced (by the tests), only the functions are defined
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 case "${1:-}" in
-  translate) [ $# -eq 4 ] || { echo "usage: $0 translate <kit> <default.xbe> <work>" >&2; exit 2; }
-             translate "$2" "$3" "$4" ;;
-  compile)   [ $# -eq 5 ] || { echo "usage: $0 compile <kit> <libs dir> <work> <out binary>" >&2; exit 2; }
-             compile "$2" "$3" "$4" "$5" ;;
+  translate) [ $# -eq 5 ] || { echo "usage: $0 translate <kit> <game id> <default.xbe> <work>" >&2; exit 2; }
+             translate "$2" "$3" "$4" "$5" ;;
+  compile)   [ $# -eq 6 ] || { echo "usage: $0 compile <kit> <game id> <libs dir> <work> <out binary>" >&2; exit 2; }
+             compile "$2" "$3" "$4" "$5" "$6" ;;
   *)         echo "usage: $0 translate|compile ..." >&2; exit 2 ;;
 esac
