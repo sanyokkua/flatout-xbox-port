@@ -4,7 +4,7 @@
 # Game facts live in games/<id>/ only. Exit 1 on a hit.
 cd "$(dirname "$0")/.." || exit 2
 hits=$(grep -rnE '0x454[Dd]00|"[^"]*(FlatOut|Flatout|flatout|Underground|NFSU|nfsu)[^"]*"' \
-       engine/src/apple engine/src/common engine/xboxrecomp/src overlay/core overlay/input 2>/dev/null)
+       engine/src/apple engine/src/common engine/src/xdk engine/xboxrecomp/src overlay/core overlay/input 2>/dev/null)
 if [ -n "$hits" ]; then
     echo "$hits"
     echo "shared_neutral: game names in shared code (move them to games/<id>/)"

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+# FlatOut (Xbox, USA): what engine/CMakeLists.txt builds for -DGAME=flatout.
+set(GAME_TARGET flatout_recomp)
+set(GAME_PREFIX FO1)
+set(GAME_HOOKS_SRC ${GAME_DIR}/hooks.c)
+set(GAME_SOURCES
+    ${GAME_HOOKS_SRC}
+    ${GAME_DIR}/game.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/common/boot.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/common/diag.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/xdk/xdk_hooks.c
+)
+set(GAME_OPTIONS_SRC ${GAME_DIR}/options.cpp)
+set(GAME_PAD_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src/common/xbox_pad.cpp)

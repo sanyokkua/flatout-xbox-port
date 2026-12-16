@@ -22,7 +22,7 @@
 // for the game's file writes (a save in progress) and for the GPU and the shader cache file, then _exit(0). The guest
 // and the renderer are not torn down.
 //
-// Env: RECOMP_VK_HEADLESS, RECOMP_WINDOW, RECOMP_FULLSCREEN, RECOMP_NOTCH (apple_window.m), RECOMP_SMOKE_SECONDS (1..600),
+// Env: RECOMP_VK_HEADLESS, RECOMP_WINDOW, RECOMP_FULLSCREEN, RECOMP_NOTCH (apple_window.m), RECOMP_SMOKE_SECONDS (1..600), RECOMP_SHOT_EVERY,
 // RECOMP_PAD_HOTPLUG_TEST (ms), RECOMP_QOS (darwin_qos.c), RECOMP_FPS_LOG and RECOMP_FRAME_CSV (mac_perf.m).
 #include <pthread.h>
 #include <stdio.h>
@@ -279,6 +279,27 @@ static int handle(const SDL_Event *e)
     return -1;
 }
 
+/* Dev only: RECOMP_SHOT_EVERY=<seconds> with RECOMP_SHOT_DIR=<dir> asks the renderer for a picture of the shown frame
+ * every <seconds> of wall time (<dir>/t<seconds>.bmp): a record of a bring-up run with no one watching. */
+void nv2a_mtl_shot(const char *stem);
+static void timed_shot(Uint64 now)
+{
+    static long every = -1;
+    static Uint64 t0, next;
+    const char *dir = getenv("RECOMP_SHOT_DIR");
+    if (every < 0) {
+        every = hc_number_in(getenv("RECOMP_SHOT_EVERY"), 1, 600);
+        t0 = now;
+        next = now + (Uint64)every * 1000;
+    }
+    if (!every || !dir || now < next)
+        return;
+    char stem[600];
+    snprintf(stem, sizeof stem, "%s/t%04llu", dir, (unsigned long long)((now - t0) / 1000));
+    nv2a_mtl_shot(stem);
+    next += (Uint64)every * 1000;
+}
+
 static int run_loop(Uint64 smoke_at)
 {
     for (;;) {
@@ -291,6 +312,7 @@ static int run_loop(Uint64 smoke_at)
         }
         overlay_main_tick();
         pad_churn_step(now);
+        timed_shot(now);
         if (!SDL_WaitEventTimeout(&e, overlay_input_blocked() ? 16 : 50))
             continue;
         rc = handle(&e);
