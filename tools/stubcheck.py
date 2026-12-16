@@ -26,7 +26,7 @@ R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 if len(sys.argv) != 2:
     sys.exit(__doc__)
 GAME = sys.argv[1]
-XBE = os.environ.get("GAME_XBE", os.path.join(R, "game", GAME, "extracted/default.xbe"))
+XBE = os.environ.get("GAME_XBE", os.path.join(R, "game", GAME, "default.xbe"))
 GEN = os.environ.get("RECOMP_GEN_DIR", os.path.join(R, "engine/gen", GAME))
 OUT = os.path.join(R, "engine/xboxrecomp/tools/disasm/output")
 FUNCS = os.path.join(OUT, "functions.json")

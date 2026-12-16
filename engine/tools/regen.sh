@@ -9,7 +9,7 @@
 # Environment:
 #   XBOXRECOMP_DIR  toolkit            (default: the vendored xboxrecomp/)
 #   PYTHON          python with capstone<6 (default: python3)
-#   GAME_XBE        default.xbe        (default: <repo>/game/<id>/extracted/default.xbe)
+#   GAME_XBE        default.xbe        (default: <repo>/game/<id>/default.xbe)
 #   RECOMP_GEN_DIR  output directory   (default: <repo>/engine/gen/<id>)
 #   LIFT_ONLY=1     skip disasm/func_id/abi (enough after editing hooks.c; seeds need the full run)
 #
@@ -28,7 +28,7 @@ GAMEDIR="$REPO/games/$ID"
 . "$GAMEDIR/lift.env"
 TK="${XBOXRECOMP_DIR:-$HERE/xboxrecomp}"
 PY="${PYTHON:-python3}"
-XBE="${GAME_XBE:-$REPO/game/$ID/extracted/default.xbe}"
+XBE="${GAME_XBE:-$REPO/game/$ID/default.xbe}"
 GEN="${RECOMP_GEN_DIR:-$HERE/gen/$ID}"
 [ -f "$XBE" ] || { echo "regen: no XBE at $XBE" >&2; exit 1; }
 
