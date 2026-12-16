@@ -4,6 +4,9 @@
  * hooks.c -- FlatOut's overrides of lifted functions. engine/tools/regen.sh passes this file to the lifter: a
  * `void sub_XXXXXXXX(void)` here replaces the lifted function, `extern void sub_XXXXXXXX_gen(void);` keeps the lifted
  * body under that name so a wrapper can call it. */
+#define RECOMP_GENERATED_CODE 1   /* the register names (eax, esp, ...) */
+#include <stdio.h>
+#include <stdlib.h>
 #include "recomp_funcs.h"
 #include "xdk/xdk_hooks.h"
 
@@ -33,6 +36,26 @@ void sub_00237712(void) { xdk_dsound_dsp_post(sub_00237712_gen); }
 void sub_0023DECF(void) { xdk_ac97_reset(&k_xdk); }
 
 /* ---- the game's own ------------------------------------------------------------------------------------------- */
+
+/* The game's timer (thiscall object: +0 last counter, +8 remainder, +0x10 total ms, +0x14 frame ms, +0x18 frame
+ * seconds as a float). Tick reads QueryPerformanceCounter (rdtsc, 733,333,333 Hz from QueryPerformanceFrequency at
+ * [0x3ADEB0]) or GetTickCount when that is 0, and keeps whole milliseconds. FO1_PROBE_TIMER=1 (research) logs who
+ * ticks which timer and what it measured. */
+extern void sub_0015D970_gen(void);
+void sub_0015D970(void)
+{
+    static int on = -1;
+    static unsigned n;
+    uint32_t obj = ecx, from = MEM32(esp);
+    sub_0015D970_gen();
+    if (on < 0) {
+        const char *e = getenv("FO1_PROBE_TIMER");
+        on = e && *e == '1';
+    }
+    if (on && (n++ < 3000 || n % 500 == 0))
+        fprintf(stderr, "[timer] #%u obj %08x from %08x ms %d total %u\n", n, obj, from, (int)MEM32(obj + 0x14),
+                MEM32(obj + 0x10));
+}
 
 /* Guest addresses the game's own C code answers for indirect calls (none yet). */
 recomp_func_t recomp_lookup_manual(uint32_t va)
