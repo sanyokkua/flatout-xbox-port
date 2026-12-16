@@ -56,6 +56,7 @@ Runs with a throwaway HOME, 40 s each, under the workspace game lock. `FO1_PROBE
 | Run | Reached | Stopped by | Fix |
 |---|---|---|---|
 | boot1 (2026-12-16) | kernel start, TDATA/UDATA folders, D3D device and the first pushbuffers, Metal renderer, display mode 640x480, `flatout.bfs` opened and its index read | `[ICALL] Failed to resolve VA 0x0026AF04`, then a fault at guest 0x7FFE0000 in `sub_0012D400` | 9 seeds (below) |
+| boot2 | + USB pad on OHCI, the APU started by the game, a second game thread | `[ICALL] Failed to resolve VA 0x001486EC`, then the same fault: Lua 5.0's collector (`sub_0012D400`, clearing a Lua stack up to its call infos' tops) ran over a Lua state a failed copy left wrong | the CRT's SSE memcpy `sub_001486A0` aligns with a computed `jmp ecx` into its own `movsb` run; it is hooked with the shared memmove body (cdecl, returns dst). A scan of every lifted function for `jmp reg` built from a code address finds only its two sites |
 
 **Functions reached only through data.** XPP's USB device-driver table (0x26AC80..0x26AF04, data at the start of
 the XPP section) holds callbacks the disassembler never saw: 0x26AF04 has no code reference at all, and seven more

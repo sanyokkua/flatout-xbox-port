@@ -37,6 +37,11 @@ void sub_0023DECF(void) { xdk_ac97_reset(&k_xdk); }
 
 /* ---- the game's own ------------------------------------------------------------------------------------------- */
 
+/* The C runtime's SSE memcpy (cdecl dst, src, n; returns dst), chosen through a pointer when the CPU has SSE
+ * (0x148880). It aligns the destination with a computed `jmp ecx` into its own run of `movsb` (0x1486DF, 0x14875E),
+ * which the lifter can only send to the indirect-call table: boot2 stopped there ([ICALL] 0x001486EC). */
+void sub_001486A0(void) { xdk_memmove_cdecl(); }
+
 /* The game's timer (thiscall object: +0 last counter, +8 remainder, +0x10 total ms, +0x14 frame ms, +0x18 frame
  * seconds as a float). Tick reads QueryPerformanceCounter (rdtsc, 733,333,333 Hz from QueryPerformanceFrequency at
  * [0x3ADEB0]) or GetTickCount when that is 0, and keeps whole milliseconds. FO1_PROBE_TIMER=1 (research) logs who
