@@ -52,3 +52,11 @@ and checked by disassembly.
 ## Boot
 
 To come.
+
+## For the kit back-port (open)
+
+- **Cross-volume app swap (installer, from the kit).** `install_steps.sh` moves the old app into `PORT_WORK` and the
+  new one out of it. When the game folder (and so `PORT_WORK`) is on another drive than the app, both moves are
+  copies; a Stop that ends in SIGKILL during the copy can leave a partial app and roll back the old one. The fix
+  belongs in the kit's installer: stage the new app on the app's own volume and swap by rename. Found by a Codex
+  review on 2026-12-16; not reachable when the game folder stays on the Mac's own drive (the default).

@@ -25,7 +25,9 @@ MIN_DISTINCT = 24             # a window with fewer distinct byte values is padd
 MIN_WINDOW_HITS = 2
 LIFTED_NAMES_LIMIT = 150      # distinct sub_XXXXXXXX names; one lifted chunk has 250 to 400
 KIT_MUST_HAVE = ("kit/bin/probe", "kit/bin/install_steps.sh", "kit/mac/xdvdfs.py", "kit/mac/xbe_check.py",
-                 "kit/mac/copy_disc.py", "kit/lift/tools", "kit/py/capstone")
+                 "kit/mac/copy_disc.py", "kit/mac/build_game.sh", "kit/mac/assemble_app.sh", "kit/lift/tools",
+                 "kit/lift/templates", "kit/py/capstone", "kit/libs/libSDL2-2.0.0.dylib", "kit/libs/libSDL3.0.dylib",
+                 "kit/VERSION")
 READY_GAME_MUST_HAVE = ("lift/seed_functions.json", "lift/hooks.c", "lift/lift.env", "lib/link.txt", "lib/cflags.txt")
 BAD_NAMES = ("*.xbe", "default.xbe", "*.bin", "*.bfs", "*.fsb", "*.xmv", "*.awd", "*.bum", "*.btv", "*.bgv", "*.rws",
              "*.lwd", "*.hwd", "*.m2v", "*.xwb", "*.iso", "*.xiso", "*.icns", "*.pyc", "recomp_dispatch*", "recomp_*.o")
@@ -135,6 +137,31 @@ def check_kit_layout(files):
                 bad("the kit file is missing: %s/%s" % (folder, want))
 
 
+def title_id(xbe):
+    """The title id in an XBE's certificate (0 when the file is too short)."""
+    if len(xbe) < 0x120:
+        return 0
+    base, cert = struct.unpack_from("<I", xbe, 0x104)[0], struct.unpack_from("<I", xbe, 0x118)[0]
+    off = cert - base + 8
+    return struct.unpack_from("<I", xbe, off)[0] if 0 <= off <= len(xbe) - 4 else 0
+
+
+def check_discs(files, discs):
+    """Every ready game in the kit needs its own disc among the ones given (its default.xbe's title id), so that
+    the content check compares the kit with every ready game's code and files."""
+    have = set()
+    for d in discs:
+        if any(rel == "default.xbe" for rel, _ in d.files):
+            have.add(title_id(d.read("default.xbe")))
+    for path, rel in files:
+        parts = rel.replace(os.sep, "/").split("/")
+        if parts[-1] == "game.json" and "games" in parts:
+            with open(path) as f:
+                info = json.load(f)
+            if info.get("ready") and int(info["xbe"]["title_id"], 16) not in have:
+                bad("no disc given for the ready game %s (title %s)" % (info.get("id"), info["xbe"]["title_id"][2:]))
+
+
 def check_content(files, discs):
     sizes = {}
     windows = []
@@ -177,6 +204,7 @@ def main(argv):
     files = list(dmg_files(top))
     check_names(files, discs)
     check_kit_layout(files)
+    check_discs(files, discs)
     check_content(files, discs)
     return 1 if failed else 0
 

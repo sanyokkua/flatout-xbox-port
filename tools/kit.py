@@ -34,6 +34,8 @@ SKIP_NAMES = ("output", "tests", "conformance", "new-game", "*.xbe", "__pycache_
 VALUE_OPTS = {"-MT", "-MF", "-o", "-c", "-I", "-isystem"}
 LOOSE_OPTS = {"-MD"}
 # link options the player's link step sets itself
+# the lifted chunks (made on the player's Mac), by their file names: a builder folder may be called gen too
+LIFTED_OBJECT = re.compile(r"recomp_(\d{4}|dispatch|stubs_unresolved)\.c\.o$")
 OWN_LINK_OPTS = {"-O2", "-O3", "-g", "-DNDEBUG", "-arch", "arm64"}
 OWN_LINK_PREFIXES = ("-Wl,-rpath", "-mmacosx-version-min", "-Wl,-search_paths_first", "-Wl,-headerpad")
 
@@ -102,7 +104,10 @@ def chunk_flags(commands):
 
 
 def link_words(commands):
-    words = shlex.split(commands[-1].split("&&")[1])
+    words = shlex.split(commands[-1])          # quotes first: a path may hold "&&"
+    words = words[words.index("&&") + 1:]
+    if "&&" in words:
+        words = words[:words.index("&&")]
     cut = words.index("-o")
     return words[1:cut] + words[cut + 2:]
 
@@ -122,7 +127,7 @@ def copy_link_inputs(build, lib, words, target, game):
     objects, rest, archives = [], [], {}
     for w in words:
         if w.endswith(".o"):
-            if "/gen/" not in w:
+            if not LIFTED_OBJECT.match(os.path.basename(w)):
                 name = object_name(w, target)
                 shutil.copy2(os.path.join(build, w), os.path.join(lib, name))
                 objects.append("@KIT@/games/%s/lib/%s" % (game, name))

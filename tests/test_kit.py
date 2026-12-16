@@ -87,6 +87,17 @@ class GameFiles(unittest.TestCase):
             kit.copy_game_files("flatout", k)
             self.assertEqual(sorted(os.listdir(os.path.join(k, "games", "flatout", "lift"))), sorted(kit.GAME_FILES))
 
+    def test_a_builder_folder_called_gen_keeps_the_games_objects(self):
+        cmds = ["cc -o x.o -c /b/gen/foo/recomp_0000.c",
+                'cd "/Volumes/gen/A&&B" && c++ CMakeFiles/foo_recomp.dir/Volumes/gen/r/games/foo/hooks.c.o '
+                'CMakeFiles/foo_recomp.dir/Volumes/gen/b/gen/foo/recomp_0000.c.o '
+                'CMakeFiles/foo_recomp.dir/src/recomp_trace.c.o -o foo_recomp "/x/A&&B/libSDL3.dylib" && :']
+        words = kit.link_words(cmds)
+        self.assertEqual(words[-1], "/x/A&&B/libSDL3.dylib")
+        kept = [w for w in words if w.endswith(".o") and not kit.LIFTED_OBJECT.match(os.path.basename(w))]
+        self.assertEqual(kept, ["CMakeFiles/foo_recomp.dir/Volumes/gen/r/games/foo/hooks.c.o",
+                                "CMakeFiles/foo_recomp.dir/src/recomp_trace.c.o"])
+
     def test_object_names_hold_no_builder_folder(self):
         # sources outside engine/ (games/<id>/) are built under their absolute path
         rel = "CMakeFiles/foo_recomp.dir/Users/someone/repo/games/foo/hooks.c.o"

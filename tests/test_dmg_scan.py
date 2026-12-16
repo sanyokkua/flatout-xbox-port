@@ -8,6 +8,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import tempfile
 import unittest
 
@@ -18,7 +19,8 @@ spec.loader.exec_module(scan)
 
 APP = "Game Installer.app/Contents/Resources/kit"
 SHARED = ["bin/probe", "bin/install_steps.sh", "mac/xdvdfs.py", "mac/xbe_check.py", "mac/copy_disc.py",
-          "lift/tools/x.py", "py/capstone/__init__.py"]
+          "mac/build_game.sh", "mac/assemble_app.sh", "lift/tools/x.py", "lift/templates/x.h",
+          "py/capstone/__init__.py", "libs/libSDL2-2.0.0.dylib", "libs/libSDL3.0.dylib", "VERSION"]
 READY = ["lift/seed_functions.json", "lift/hooks.c", "lift/lift.env", "lib/link.txt", "lib/cflags.txt"]
 
 
@@ -40,7 +42,7 @@ class Scan(unittest.TestCase):
     def kit(self, ready=True, files=SHARED):
         for rel in files:
             self.put(rel)
-        self.put("games/g/game.json", json.dumps({"id": "g", "ready": ready}))
+        self.put("games/g/game.json", json.dumps({"id": "g", "ready": ready, "xbe": {"title_id": "0x454D0009"}}))
         if ready:
             for rel in READY:
                 self.put("games/g/" + rel)
@@ -81,6 +83,35 @@ class Scan(unittest.TestCase):
     def test_a_clean_kit_has_no_bad_names(self):
         self.kit()
         self.assertEqual(self.run_check(scan.check_names, [self.empty_disc]), (False, ""))
+
+    def disc_with_title(self, title_id):
+        folder = tempfile.mkdtemp(dir=self._tmp.name)
+        xbe = bytearray(0x200)
+        xbe[0:4] = b"XBEH"
+        xbe[0x104:0x108] = (0x10000).to_bytes(4, "little")      # base
+        xbe[0x118:0x11C] = (0x10100).to_bytes(4, "little")      # certificate at file offset 0x100
+        xbe[0x108:0x10C] = (0x200).to_bytes(4, "little")
+        xbe[0x100 + 8:0x100 + 12] = title_id.to_bytes(4, "little")
+        with open(os.path.join(folder, "default.xbe"), "wb") as f:
+            f.write(bytes(xbe))
+        return scan.Disc(folder)
+
+    def test_every_kit_file_the_install_runs_is_required(self):
+        for missing in ("mac/build_game.sh", "mac/assemble_app.sh", "lift/templates/x.h", "libs/libSDL3.0.dylib",
+                        "VERSION"):
+            scan.failed = False
+            self.kit(files=[f for f in SHARED if f != missing])
+            failed, out = self.run_check(scan.check_kit_layout)
+            self.assertTrue(failed, missing)
+            shutil.rmtree(self.top)
+
+    def test_every_ready_game_needs_its_own_disc(self):
+        self.kit()
+        self.assertEqual(self.run_check(scan.check_discs, [self.disc_with_title(0x454D0009)]), (False, ""))
+        scan.failed = False
+        failed, out = self.run_check(scan.check_discs, [self.disc_with_title(0x454D0020)])
+        self.assertTrue(failed)
+        self.assertIn("454D0009", out)
 
 
 if __name__ == "__main__":
