@@ -169,6 +169,54 @@ class FolderCopyTests(Base):
         self.assertFalse(os.path.exists(self.dest + ".part"))
 
 
+class GameListTests(Base):
+    """--game <id>: only the game's `copy` list from games/<id>/game.json, matched without case."""
+    DISC = {
+        "default.xbe": b"XBEH" + b"\x01" * 100,
+        "flatout.bfs": b"B" * 3000,
+        "DATA": {"x.bin": b"x", "sub": {"y.bin": b"y"}},
+        "update.xbe": b"XBEH-update",
+        "dashupdate.xbe": b"XBEH-dash",
+        "$SystemUpdate": {"u.bin": b"u"},
+    }
+
+    def run_game(self, src, game):
+        p = subprocess.run(["/usr/bin/python3", "-I", COPY, "--game", game, src, self.dest], capture_output=True,
+                           text=True, timeout=120)
+        return p.returncode, p.stdout.splitlines()
+
+    def test_copies_only_the_game_list(self):
+        rc, out = self.run_game(self.image(self.DISC), "flatout")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(sorted(tree_files(self.dest)),
+                         ["DATA/sub/y.bin", "DATA/x.bin", "default.xbe", "flatout.bfs"])
+        self.assertEqual(out[-1], "PROGRESS 100 Done")
+
+    def test_a_folder_source_too(self):
+        src = self.path("src")
+        for rel, data in (("default.xbe", b"X"), ("FlatOut.BFS", b"B"), ("data/a", b"a"), ("update.xbe", b"U")):
+            os.makedirs(os.path.dirname(os.path.join(src, rel)), exist_ok=True)
+            with open(os.path.join(src, rel), "wb") as f:
+                f.write(data)
+        rc, out = self.run_game(src, "flatout")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(sorted(tree_files(self.dest)), ["FlatOut.BFS", "data/a", "default.xbe"])
+
+    def test_a_missing_listed_item_fails_and_writes_nothing(self):
+        disc = dict(self.DISC)
+        del disc["flatout.bfs"]
+        rc, out = self.run_game(self.image(disc), "flatout")
+        self.assertEqual(rc, 1)
+        self.assertTrue(out[-1].startswith("ERROR ") and "flatout.bfs" in out[-1], out)
+        self.assertFalse(os.path.exists(self.dest) or os.path.exists(self.dest + ".part"))
+
+    def test_an_unknown_game_fails(self):
+        rc, out = self.run_game(self.image(self.DISC), "nope")
+        self.assertEqual(rc, 1)
+        self.assertTrue(out[-1].startswith("ERROR "), out)
+        self.assertFalse(os.path.exists(self.dest))
+
+
 class MergeTests(Base):
     def test_merge_keeps_saves_and_other_files(self):
         self.write("UDATA/4541/save1.dat", b"SAVE")

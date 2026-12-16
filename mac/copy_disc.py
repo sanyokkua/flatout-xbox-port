@@ -3,7 +3,7 @@
 # Copyright (c) 2026 sanyokkua and contributors
 """The installer's copy step: the player's disc image or folder into the game folder.
 
-    /usr/bin/python3 -IB copy_disc.py <source> <dest dir>
+    /usr/bin/python3 -IB copy_disc.py [--game <id>] <source> <dest dir>
 
 <source> is a disc image (.iso, .xiso, .bin, .cue; read with xdvdfs.py) or a folder of the game's files. Everything is
 copied into <dest>.part first (files are streamed in 1 MiB chunks), then moved into <dest>:
@@ -12,6 +12,8 @@ copied into <dest>.part first (files are streamed in 1 MiB chunks), then moved i
   in UDATA/ and TDATA/: a file there that already exists is never replaced.
 Output on stdout: `PROGRESS <0-100> <text>` lines; on failure one `ERROR <plain message>` line, <dest>.part removed and
 exit 1. Exit 0 on success. The disc itself is checked by the probe (installer/probe.py), not here.
+--game <id>: only the top-level files and folders in the `copy` list of games/<id>/game.json are copied (names matched
+without case; each must be there). The rest of the disc (update.xbe, dashupdate.xbe, $SystemUpdate) is left alone.
 """
 import errno
 import os
@@ -19,6 +21,7 @@ import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import xbe_check  # noqa: E402
 import xdvdfs  # noqa: E402
 
 CHUNK = 1 << 20
@@ -98,8 +101,27 @@ def _folder_chunks(path):
             yield b
 
 
-def copy_into(source, part, progress_cb=None):
-    """Fill the folder `part` from the image or folder `source`."""
+def _only(dirs, files, names):
+    """Keep the entries under the top-level `names` (case ignored); every name must be on the source."""
+    want = {n.lower() for n in names}
+    top = lambda rel: rel.split("/")[0].lower()  # noqa: E731
+    found = {top(d) for d in dirs} | {top(f) for f, _ in files}
+    missing = [n for n in names if n.lower() not in found]
+    if missing:
+        raise CopyError("The disc has no %s. Check that the whole disc was copied." % ", ".join(missing))
+    return [d for d in dirs if top(d) in want], [(f, n) for f, n in files if top(f) in want]
+
+
+def game_copy_list(game_id):
+    """The `copy` list of games/<id>/game.json."""
+    for game in xbe_check.load_games():
+        if game["id"] == game_id:
+            return game["copy"]
+    raise CopyError("This installer does not know the game %s." % game_id)
+
+
+def copy_into(source, part, progress_cb=None, only=None):
+    """Fill the folder `part` from the image or folder `source` (only the top-level names in `only`, when given)."""
     disc = None
     if os.path.isdir(source):
         dirs, files = _list_folder(source)
@@ -111,6 +133,8 @@ def copy_into(source, part, progress_cb=None):
         files = [(e.path, e.size) for e in entries if not e.is_dir]
         chunks = lambda rel: disc.iter_file(rel, CHUNK)  # noqa: E731
     try:
+        if only is not None:
+            dirs, files = _only(dirs, files, only)
         progress = Progress(sum(s for _, s in files))
         os.makedirs(part)
         for d in dirs:
@@ -144,7 +168,7 @@ def merge(part, dest):
             os.replace(os.path.join(root, f), to)
 
 
-def run(source, dest):
+def run(source, dest, only=None):
     dest = os.path.abspath(dest.rstrip("/") or "/")
     part = dest + ".part"
     if os.path.lexists(dest) and not os.path.isdir(dest):
@@ -153,7 +177,7 @@ def run(source, dest):
         shutil.rmtree(part) if os.path.isdir(part) and not os.path.islink(part) else os.remove(part)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     try:
-        copy_into(source, part)
+        copy_into(source, part, only=only)
         print("PROGRESS 99 Moving the files into place", flush=True)
         if os.path.lexists(dest):
             merge(part, dest)
@@ -167,13 +191,17 @@ def run(source, dest):
 
 
 def main(argv):
+    game = None
+    if len(argv) == 5 and argv[1] == "--game":
+        game, argv = argv[2], argv[:1] + argv[3:]
     if len(argv) != 3:
-        print("ERROR Usage: copy_disc.py <disc image or folder> <game folder>", flush=True)
+        print("ERROR Usage: copy_disc.py [--game <id>] <disc image or folder> <game folder>", flush=True)
         return 1
     try:
+        only = None if game is None else game_copy_list(game)
         if not os.path.exists(argv[1]):
             raise CopyError("The disc image or folder could not be found.")
-        run(argv[1], argv[2])
+        run(argv[1], argv[2], only)
     except (CopyError, xdvdfs.DiscError) as e:
         say("ERROR", e)
         return 1

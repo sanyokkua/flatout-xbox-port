@@ -242,5 +242,44 @@ class DiscStepOnRebuild(Base):
         self.assertTrue(out[0].startswith("ERROR ") and "Reinstall" in out[0])
 
 
+class GameChoice(Base):
+    """PORT_GAME (multi-game installers): the disc check and the copy are about that game only."""
+
+    def kit(self, probe_answer):
+        kit = os.path.join(self.t, "kit")
+        args = os.path.join(self.t, "args")
+        write(os.path.join(kit, "bin", "probe"), "print(%r)\n" % probe_answer)
+        for name in ("xbe_check.py", "copy_disc.py"):
+            write(os.path.join(kit, "mac", name),
+                  "import sys\nopen(%r, 'a').write('|'.join([%r] + sys.argv[1:]) + '\\n')\n" % (args, name))
+        return dict(self.env, PORT_KIT=kit, PORT_SOURCE=os.path.join(self.t, "disc.iso"), PORT_GAME="flat out"), args
+
+    def test_the_probe_must_name_the_same_game(self):
+        env, _ = self.kit('{"verdict": "ok", "game_id": "flatout2", "message": ""}')
+        rc, out = bash("step_disc", dict(env, PORT_MODE="install"))
+        self.assertEqual(rc, 1)
+        self.assertTrue(out[-1].startswith("ERROR ") and "another game" in out[-1], out)
+
+    def test_the_same_game_passes(self):
+        env, _ = self.kit('{"verdict": "ok", "game_id": "flat out", "message": ""}')
+        self.assertEqual(bash("step_disc", dict(env, PORT_MODE="install"))[0], 0)
+
+    def test_rebuild_and_copy_pass_the_game(self):
+        env, args = self.kit("{}")
+        write(os.path.join(env["PORT_DATA"], "default.xbe"), "X")
+        self.assertEqual(bash("step_disc", dict(env, PORT_MODE="rebuild"))[0], 0)
+        self.assertEqual(bash("step_copy", dict(env, PORT_MODE="install"))[0], 0)
+        lines = read(args).splitlines()
+        self.assertEqual(lines[0], "xbe_check.py|--game|flat out|" + os.path.join(env["PORT_DATA"], "default.xbe"))
+        self.assertEqual(lines[1], "copy_disc.py|--game|flat out|%s|%s" % (env["PORT_SOURCE"], env["PORT_DATA"]))
+
+    def test_without_a_game_nothing_is_added(self):
+        env, args = self.kit("{}")
+        del env["PORT_GAME"]
+        write(os.path.join(env["PORT_DATA"], "default.xbe"), "X")
+        bash("step_disc", dict(env, PORT_MODE="rebuild"))
+        self.assertEqual(read(args).splitlines()[0], "xbe_check.py|" + os.path.join(env["PORT_DATA"], "default.xbe"))
+
+
 if __name__ == "__main__":
     unittest.main()
