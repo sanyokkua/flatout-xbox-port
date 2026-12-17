@@ -29,8 +29,8 @@ named), `not proven`. Audit started 2026-12-17 on an Apple M-series Mac, macOS 2
 | Master Volume (0 %) | 3,018 | identical |
 | Show FPS (On) | 3,018 | identical |
 | Picture 16:9, first version (every view widened) | 3,009 | **differs**: the twister 3 numbers apart at batch 311, positions from batch 330 |
-| Picture 16:9, particle cull kept 4:3 (shipped) | 3,018 | identical |
-| Detail research, object cull x4 (`FO1_DETAIL=400`, no row) | 3,009 | identical |
+| Picture 16:9, particle cull kept 4:3 (shipped; again with exact stock bounds, run vwide3) | 3,018 / 3,009 | identical |
+| Detail research, object cull x4 (`FO1_DETAIL=400`, no row; run vdet4b, after the argument fix) | 3,009 | identical |
 | A 400 ms host stall at batch 500 (not a row) | 3,004 | identical |
 
 Resolution Scale 8x was not compared: on the test Mac it runs far below real time, and the route script presses its
@@ -53,8 +53,9 @@ menu buttons by wall time, so the run never reached the race. The step lock does
 | Keyboard as Controller (`RECOMP_KEYBOARD`) | Off, **Without a controller**, Always | kit input | used in every route run (injected pad) | partly |
 
 Rows the game does not get: **Detail Distance** (scaling the game's object cull, `0x119B00` / `0x119820`, by 4
-changed no pixel at race batches 600, 1,200 and 2,000: on this track the far plane and fog decide what is seen; the
-hook stays as a research switch),  **Reflections** (the cars reflect a cube map authored for each track and loaded with it;
+changed 0.6 % of the pixels at race batch 150, the start straight, and none at batches 600, 1,200 and 2,000; side by
+side the change cannot be seen: on this track the far plane and fog decide what is seen. The hook stays as a research
+switch, `FO1_DETAIL`. A first run scaled only half of the cull, a wrong stack slot that a Codex review found),  **Reflections** (the cars reflect a cube map authored for each track and loaded with it;
 the game never renders one, so there is nothing to refresh), **Square Pixels** (not ported yet).
 
 ## 4. Picture (Hor+)
