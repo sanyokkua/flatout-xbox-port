@@ -205,3 +205,35 @@ recomp_func_t recomp_lookup_manual(uint32_t va)
     (void)va;
     return (recomp_func_t)0;
 }
+
+/* The car reset check (thiscall car, float dt; data/settings/game.ini ResetTime*): counts wheels whose contact word
+ * (car+0x740, stride 0x1E0, 4 wheels) is set and body contacts ((car+0x4FD8 - car+0x4FD4) / 56); with neither for
+ * ResetTimeAir seconds the car resets. FO1_PROBE_RESET=1 logs each car's inputs when they change, and every 2 s. */
+extern void sub_00037690_gen(void);
+void sub_00037690(void)
+{
+    static int on = -1;
+    static uint32_t last_car[8], last_key[8], calls[8];
+    if (on < 0) {
+        const char *e = getenv("FO1_PROBE_RESET");
+        on = e && *e == '1';
+    }
+    if (on) {
+        uint32_t car = ecx, w[4], key, slot = (car >> 4) & 7, i;
+        float dt, timer;
+        uint32_t dtw = MEM32(esp + 4), tw = MEM32(car + 0x37B8);
+        memcpy(&dt, &dtw, 4);
+        memcpy(&timer, &tw, 4);
+        for (i = 0; i < 4; i++)
+            w[i] = MEM32(car + 0x740 + i * 0x1E0);
+        key = (w[0] != 0) | (w[1] != 0) << 1 | (w[2] != 0) << 2 | (w[3] != 0) << 3 |
+              ((MEM32(car + 0x4FD8) - MEM32(car + 0x4FD4)) / 56) << 4 | MEM32(car + 0x37B4) << 12;
+        if (last_car[slot] != car || last_key[slot] != key || ++calls[slot] % 120 == 0)
+            fprintf(stderr, "[reset] car %08x dt %.4f wheels %08x %08x %08x %08x body %u state %u timer %.3f\n", car,
+                    dt, w[0], w[1], w[2], w[3], (MEM32(car + 0x4FD8) - MEM32(car + 0x4FD4)) / 56,
+                    MEM32(car + 0x37B4), timer);
+        last_car[slot] = car;
+        last_key[slot] = key;
+    }
+    sub_00037690_gen();
+}
