@@ -7,4 +7,11 @@ int fo1_lock_on(void);
 /* The counter for a QueryPerformanceCounter call returning to `ret` (inside the timer, called from timer_caller):
  * 1 and *out when the lock owns that reader. */
 int fo1_lock_qpc(uint32_t ret, uint32_t timer_caller, uint64_t *out);
+/* proof tools (steplock.c) */
+void fo1_race_start(void);
+void fo1_race_load(void);
+void fo1_car_seen(uint32_t car);
+void fo1_world_update(uint32_t dt_bits);
+void fo1_race_batch(uint32_t world);
+void fo1_pad_state(uint32_t state);
 #endif

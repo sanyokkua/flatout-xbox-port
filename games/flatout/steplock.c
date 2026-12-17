@@ -6,18 +6,36 @@
  * The game's timer objects (sub_0015D970 and its start/reset, the QueryPerformanceCounter calls at 0x15D9CA, 0x15DA87,
  * 0x15DB21) decide how many fixed 10 ms physics steps each frame runs. With the lock their counter is driven by the
  * title's presents: each Present adds the title's own flip interval in NTSC vblanks, as on an Xbox that never misses a
- * vblank. Every other counter reader keeps the real counter. When the title presents nothing for 250 ms (loading), the
- * virtual counter follows real time, so no wait on a timer can hang.
+ * vblank. Every other counter reader keeps the real counter. A repeat read from a timer wait with no present between
+ * waits one vblank (wait_site); 2 s without a present follows real time (logged), so no other wait can hang.
  *
- * FO1_PROBE_FLIP=1 logs the present intervals the title asks for (a histogram every 5 s) with the lock off too. */
+ * FO1_PROBE_FLIP=1 logs the present intervals the title asks for (a histogram every 5 s) with the lock off too.
+ *
+ * Proof tools (research; each off unless set):
+ *   FO1_STEP_LOG=<file>    one line per race batch (sub_0004FFB0: the frame's whole 10 ms solver steps, after it): race
+ *                          batch, the world's batch counter [+0xF1D0], race clock ms [+0xF24C], the Mersenne twister's
+ *                          index and a hash of its state, then each car seen this race: address, position (car+0x180,
+ *                          three floats as hex) and a hash of its first 0x4000 bytes; after '|' the host parts (GUI
+ *                          frame, vblanks, wall s). Compare runs with cut -d'|' -f1.
+ *   FO1_PAD_STEPS=<script> pad 1 by race batch: "batch:buttons:batches,...", buttons as RECOMP_PAD_SCRIPT's plus sl/sr
+ *                          (left stick full left/right). In a race it replaces what XInputGetState returns.
+ *   FO1_PAD_RECORD=<file>  write pad 1 as the title reads it, one line each change: GUI frame, race batch, 18 bytes hex.
+ *   FO1_PAD_REPLAY=<file>  play such a file back instead of the pad: by GUI frame outside a race, by race batch in one.
+ *   FO1_SEED=<hex>         when the race starts loading (sub_00045320) the game's Mersenne twister is seeded with this
+ *                          value, as its own sub_00144E10 does: the loader's entrant shuffle no longer depends on the
+ *                          boot clock (time(0)) or the menu path.
+ * A race starts at sub_000561F0 (the race loop's entry, which seeds the twister and srand with 0); the GUI frame counts
+ * sub_0013AC00 (the GUI scheduler, not called in a race). */
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 #include "common/game_api.h"
 #include "xdk/xdk_hooks.h"
 #include "lock_logic.h"
 #include "steplock.h"
+#include "recomp_funcs.h"
 
 extern uint64_t xbox_ReadTimeStampCounter(void);
 
@@ -77,23 +95,36 @@ unsigned game_steplock_flip(unsigned asked)
     return asked;
 }
 
-/* The physics accumulator (0x6A134..0x6A150) ticks its timer until 10 ms have gathered. On the Xbox that spin waits
- * real time; under the lock a second read from it with no present in between waits one vblank. */
-#define FO1_STEP_SPIN 0x0006A13Bu
+/* Waits on a timer: the GUI's physics accumulator (0x6A134, returns to 0x6A13B) ticks its timer until 10 ms have
+ * gathered, and the race loop's stopwatch (sub_000A6850, returns to 0xA6869) is read again after Sleep(1) until a 10 ms
+ * batch is due. On the Xbox those reads wait real time; under the lock a second read from the same site with no
+ * present in between waits one vblank. */
+static int wait_site(uint32_t caller)
+{
+    return caller == 0x0006A13Bu ? 0 : caller == 0x000A6869u ? 1 : -1;
+}
+
+static uint64_t s_v0;                         /* vblank origin of the counter (the race start resets it) */
+
+static uint64_t virtual_tsc(void)
+{
+    return s_base_tsc + fo1_vblank_tsc(atomic_load(&s_vblanks) - s_v0);
+}
 
 int fo1_lock_qpc(uint32_t ret, uint32_t timer_caller, uint64_t *out)
 {
-    static uint64_t spin_seen = ~0ull;
+    static uint64_t seen[2] = { ~0ull, ~0ull };
+    static uint32_t follows;
     uint64_t t, last, rest;
+    int site;
     if (!fo1_lock_on() || (ret != 0x0015D9CFu && ret != 0x0015DA8Cu && ret != 0x0015DB26u))
         return 0;
-    if (ret == 0x0015D9CFu && timer_caller == FO1_STEP_SPIN) {
-        uint64_t v = atomic_load(&s_vblanks);
-        if (v == spin_seen) {
+    if (ret == 0x0015D9CFu && (site = wait_site(timer_caller)) >= 0) {
+        if (atomic_load(&s_vblanks) == seen[site]) {
             atomic_fetch_add(&s_vblanks, 1);
             s_spin_waits++;
         }
-        spin_seen = atomic_load(&s_vblanks);
+        seen[site] = atomic_load(&s_vblanks);
     }
     t = now_us();
     if (!s_base_tsc) {
@@ -101,14 +132,274 @@ int fo1_lock_qpc(uint32_t ret, uint32_t timer_caller, uint64_t *out)
         atomic_store(&s_last_present_us, t);
     }
     last = atomic_load(&s_last_present_us);
-    if (t - last > 250000u) {                 /* no presents: loading; follow real time from the last present */
+    if (t - last > 2000000u) {                /* 2 s without a present or a wait above: follow real time */
         uint64_t from = s_follow_us > last ? s_follow_us : last;
         uint64_t n = fo1_us_vblanks(t - from, &rest);
         if (n) {
             atomic_fetch_add(&s_vblanks, n);
             s_follow_us = t - rest;
+            if (follows++ < 20)
+                fprintf(stderr, "[lock] no present for %.1f s: the timers follow real time (+%llu vblanks)\n",
+                        (t - last) / 1e6, (unsigned long long)n);
         }
     }
-    *out = s_base_tsc + fo1_vblank_tsc(atomic_load(&s_vblanks));
+    *out = virtual_tsc();
     return 1;
+}
+
+/* Race start: the counter's vblank arithmetic restarts here, and the race timer's (0x3AA228) carry is cleared and its
+ * last reading set to now, so every race sees the same sequence of 33/34 ms frames whatever came before. */
+static void lock_race_start(void)
+{
+    uint64_t now;
+    if (!fo1_lock_on() || !s_base_tsc)
+        return;
+    now = virtual_tsc();
+    s_base_tsc = now;
+    s_v0 = atomic_load(&s_vblanks);
+    MEM32(0x003AA228u) = (uint32_t)now;
+    MEM32(0x003AA22Cu) = (uint32_t)(now >> 32);
+    MEM32(0x003AA230u) = 0;
+    MEM32(0x003AA234u) = 0;
+}
+
+/* ---- proof tools ------------------------------------------------------------------------------------------------ */
+
+#define CARS_MAX 16
+static uint64_t s_frame;
+static long s_race_frame = -1;
+static uint32_t s_cars[CARS_MAX], s_ncars;
+
+static uint32_t fnv(uint32_t h, const uint8_t *p, size_t n)
+{
+    while (n--)
+        h = (h ^ *p++) * 16777619u;
+    return h;
+}
+
+void fo1_race_start(void)
+{
+    lock_race_start();
+    s_race_frame = 0;
+    s_ncars = 0;
+}
+
+void fo1_car_seen(uint32_t car)
+{
+    uint32_t i;
+    for (i = 0; i < s_ncars; i++)
+        if (s_cars[i] == car)
+            return;
+    if (s_ncars < CARS_MAX)
+        s_cars[s_ncars++] = car;
+}
+
+void fo1_world_update(uint32_t dt_bits)
+{
+    (void)dt_bits;
+    s_frame++;
+}
+
+void fo1_race_batch(uint32_t world)
+{
+    static FILE *log;
+    static int on = -1;
+    uint32_t i;
+    if (on < 0) {
+        const char *f = getenv("FO1_STEP_LOG");
+        log = f && *f ? fopen(f, "w") : NULL;
+        on = log != NULL;
+        if (on)
+            fprintf(stderr, "[lock] step log to %s\n", f);
+    }
+    if (s_race_frame < 0)
+        return;
+    if (on) {
+        struct timespec t;
+        clock_gettime(CLOCK_MONOTONIC, &t);
+        fprintf(log, "%ld %u %d %u %08x", s_race_frame, MEM32(world + 0xF1D0u), (int)MEM32(world + 0xF24Cu),
+                MEM32(0x002B3F68u), fnv(2166136261u, (const uint8_t *)XBOX_PTR(0x003ACF58u), 2496));
+        for (i = 0; i < s_ncars; i++)
+            fprintf(log, " %08x:%08x,%08x,%08x:%08x", s_cars[i], MEM32(s_cars[i] + 0x180), MEM32(s_cars[i] + 0x184),
+                    MEM32(s_cars[i] + 0x188), fnv(2166136261u, (const uint8_t *)XBOX_PTR(s_cars[i]), 0x4000));
+        fprintf(log, " | %llu %llu %.3f\n", (unsigned long long)s_frame, (unsigned long long)atomic_load(&s_vblanks),
+                t.tv_sec + t.tv_nsec * 1e-9);
+        if ((s_race_frame & 63) == 0)
+            fflush(log);
+    }
+    s_race_frame++;
+}
+
+/* pad by race frame */
+#define PAD_STEPS_MAX 64
+typedef struct { long at, hold; uint16_t digital; uint8_t analog; int16_t lx; } PadStep;
+static PadStep s_pad[PAD_STEPS_MAX];
+static int s_pad_n = -1;
+
+static void pad_parse(void)
+{
+    static const struct { const char *name; uint16_t digital; uint8_t analog; int16_t lx; } names[] = {
+        { "up", 0x01, 0, 0 }, { "down", 0x02, 0, 0 }, { "left", 0x04, 0, 0 }, { "right", 0x08, 0, 0 },
+        { "start", 0x10, 0, 0 }, { "back", 0x20, 0, 0 }, { "lthumb", 0x40, 0, 0 }, { "rthumb", 0x80, 0, 0 },
+        { "a", 0, 0x01, 0 }, { "b", 0, 0x02, 0 }, { "x", 0, 0x04, 0 }, { "y", 0, 0x08, 0 },
+        { "black", 0, 0x10, 0 }, { "white", 0, 0x20, 0 }, { "lt", 0, 0x40, 0 }, { "rt", 0, 0x80, 0 },
+        { "sl", 0, 0, -32767 }, { "sr", 0, 0, 32767 },
+    };
+    const char *p = getenv("FO1_PAD_STEPS");
+    s_pad_n = 0;
+    while (p && *p && s_pad_n < PAD_STEPS_MAX) {
+        PadStep *st = &s_pad[s_pad_n];
+        char *end;
+        size_t k, len;
+        st->at = strtol(p, &end, 10);
+        st->digital = st->analog = 0;
+        st->lx = 0;
+        if (*end != ':')
+            break;
+        for (p = end + 1; *p && *p != ':'; p += *p == '+') {
+            len = strcspn(p, "+:");
+            for (k = 0; k < sizeof names / sizeof names[0]; k++)
+                if (strlen(names[k].name) == len && !strncmp(names[k].name, p, len)) {
+                    st->digital |= names[k].digital;
+                    st->analog |= names[k].analog;
+                    if (names[k].lx)
+                        st->lx = names[k].lx;
+                }
+            p += len;
+        }
+        if (*p != ':')
+            break;
+        st->hold = strtol(p + 1, &end, 10);
+        s_pad_n++;
+        p = *end == ',' ? end + 1 : end + strlen(end);
+    }
+    if (s_pad_n)
+        fprintf(stderr, "[lock] pad script by race frame: %d entries\n", s_pad_n);
+}
+
+/* record / replay */
+typedef struct { unsigned long long frame; long race; uint8_t pad[18]; } PadRec;
+static PadRec *s_play;
+static size_t s_play_n, s_play_i;
+static int s_play_on = -1;
+
+static void replay_load(void)
+{
+    const char *f = getenv("FO1_PAD_REPLAY");
+    FILE *in = f && *f ? fopen(f, "r") : NULL;
+    unsigned long long fr;
+    long race;
+    char hex[64];
+    s_play_on = 0;
+    if (!in)
+        return;
+    while (fscanf(in, "%llu %ld %63s", &fr, &race, hex) == 3) {
+        PadRec *r;
+        int i;
+        if (strlen(hex) != 36)
+            continue;
+        s_play = realloc(s_play, (s_play_n + 1) * sizeof *s_play);
+        r = &s_play[s_play_n++];
+        r->frame = fr;
+        r->race = race;
+        for (i = 0; i < 18; i++) {
+            unsigned b;
+            sscanf(hex + 2 * i, "%2x", &b);
+            r->pad[i] = (uint8_t)b;
+        }
+    }
+    fclose(in);
+    s_play_on = s_play_n > 0;
+    fprintf(stderr, "[lock] pad replay %s: %zu changes\n", f, s_play_n);
+}
+
+/* XINPUT_GAMEPAD at state+4: +0 buttons (word), +2 eight analog buttons, +10 four sticks (short). */
+void fo1_pad_state(uint32_t state)
+{
+    static FILE *rec;
+    static int rec_on = -1;
+    static uint8_t last[18];
+    static uint32_t packet = 0x40000000u;
+    uint8_t *x = (uint8_t *)XBOX_PTR(state + 4);
+    int i, changed = 0;
+
+    if (s_pad_n < 0)
+        pad_parse();
+    if (s_play_on < 0)
+        replay_load();
+    if (s_play_on) {
+        /* the newest change at or before now: by race frame in a race, else by frame */
+        while (s_play_i + 1 < s_play_n &&
+               (s_play[s_play_i + 1].race >= 0 && s_race_frame >= 0 ? s_play[s_play_i + 1].race <= s_race_frame
+                                                                     : s_play[s_play_i + 1].frame <= s_frame))
+            s_play_i++;
+        memcpy(x, s_play[s_play_i].pad, 18);
+        changed = 1;
+    } else if (s_pad_n > 0 && s_race_frame >= 0) {
+        memset(x, 0, 18);
+        for (i = 0; i < s_pad_n; i++)
+            if (s_race_frame >= s_pad[i].at && s_race_frame < s_pad[i].at + s_pad[i].hold) {
+                uint16_t w = (uint16_t)(x[0] | x[1] << 8 | s_pad[i].digital);
+                int b;
+                x[0] = (uint8_t)w;
+                x[1] = (uint8_t)(w >> 8);
+                for (b = 0; b < 8; b++)
+                    if (s_pad[i].analog & (1u << b))
+                        x[2 + b] = 0xFF;
+                if (s_pad[i].lx) {
+                    x[10] = (uint8_t)s_pad[i].lx;
+                    x[11] = (uint8_t)((uint16_t)s_pad[i].lx >> 8);
+                }
+            }
+        changed = 1;
+    }
+    if (changed) {
+        static uint8_t sent[18];
+        if (memcmp(sent, x, 18)) {
+            memcpy(sent, x, 18);
+            packet++;
+        }
+        MEM32(state) = packet;
+    }
+    if (rec_on < 0) {
+        const char *f = getenv("FO1_PAD_RECORD");
+        rec = f && *f ? fopen(f, "w") : NULL;
+        rec_on = rec != NULL;
+        memset(last, 0xFF, sizeof last);
+        if (rec_on)
+            fprintf(stderr, "[lock] recording pad 1 to %s\n", f);
+    }
+    if (rec_on && memcmp(x, last, 18)) {
+        memcpy(last, x, 18);
+        fprintf(rec, "%llu %ld ", (unsigned long long)s_frame, s_race_frame);
+        for (i = 0; i < 18; i++)
+            fprintf(rec, "%02x", x[i]);
+        fputc('\n', rec);
+        fflush(rec);
+    }
+}
+
+/* The game's own MT19937 init (sub_00144E10): 624 words at 0x3ACF58, index [0x2B3F68] = 1, ready flag [0x3AD91C]. */
+void fo1_race_load(void)
+{
+    static int on = -1;
+    static uint32_t seed;
+    uint32_t i, x;
+    if (on < 0) {
+        const char *e = getenv("FO1_SEED");
+        on = e && *e;
+        if (on)
+            seed = (uint32_t)strtoul(e, NULL, 16);
+    }
+    if (!on)
+        return;
+    x = seed;
+    MEM32(0x003ACF58u) = x;
+    for (i = 1; i < 624; i++) {
+        x = (x ^ (x >> 30)) * 0x6C078965u + i;
+        MEM32(0x003ACF58u + 4 * i) = x;
+    }
+    MEM32(0x002B3F68u) = 1;
+    MEM8(0x003AD91Cu) = 1;
+    fprintf(stderr, "[lock] race load: twister seeded with %08x\n", seed);
 }

@@ -257,6 +257,7 @@ void sub_00037690(void)
             }
         }
     }
+    fo1_car_seen(ecx);
     sub_00037690_gen();
 }
 
@@ -277,4 +278,47 @@ void sub_001B673F(void)
         return;
     }
     sub_001B673F_gen();
+}
+
+/* The world update (cdecl, dt in seconds: the frame's whole 10 ms steps), once a frame after the physics accumulator;
+ * the race session (thiscall; seeds the twister and srand with 0); XInputGetState (stdcall: handle, XINPUT_STATE*).
+ * Proof tools in steplock.c. */
+extern void sub_0013AC00_gen(void);
+void sub_0013AC00(void)
+{
+    fo1_world_update(MEM32(esp + 4));
+    sub_0013AC00_gen();
+}
+
+/* One race batch (thiscall on the world): the frame's whole 10 ms solver steps. */
+extern void sub_0004FFB0_gen(void);
+void sub_0004FFB0(void)
+{
+    uint32_t world = ecx;
+    sub_0004FFB0_gen();
+    fo1_race_batch(world);
+}
+
+/* The race loader (thiscall): FO1_SEED's reseed point. */
+extern void sub_00045320_gen(void);
+void sub_00045320(void)
+{
+    fo1_race_load();
+    sub_00045320_gen();
+}
+
+extern void sub_000561F0_gen(void);
+void sub_000561F0(void)
+{
+    fo1_race_start();
+    sub_000561F0_gen();
+}
+
+extern void sub_00272799_gen(void);
+void sub_00272799(void)
+{
+    uint32_t state = MEM32(esp + 8);
+    sub_00272799_gen();
+    if (eax == 0)
+        fo1_pad_state(state);
 }
