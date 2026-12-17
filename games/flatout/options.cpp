@@ -42,8 +42,8 @@ static const OverlayRow g_rows[] = {
   ROW_SCALE("FO1")
   {OV_GRAPHICS, 0, "Picture",
    "Chooses the shape of the picture. 4:3 is the Xbox's own; 16:9 and Screen show more of the track at the sides.",
-   "16:9 and Screen widen the view (the height stays as on the Xbox); the HUD and menus keep their 4:3 shape in the middle. Screen matches your display, up to 16:9.",
-   "Experimental. Wider views draw more scenery, so they cost a little speed.",
+   "16:9 and Screen widen the view (the height stays as on the Xbox). In a race the HUD moves to the screen's edges; menus keep their 4:3 shape in the middle. Screen matches your display, up to 16:9.",
+   "Races come out exactly as at 4:3. Wider views draw more scenery, so they cost a little speed.",
    k_screen, COUNT(k_screen), 0, 0, 0, "RECOMP_SCREEN", k_screen_v, apply_picture, 0, 0, 0, 0, 0},
   ROW_SHOW_FPS
   ROW_FPS_CORNER

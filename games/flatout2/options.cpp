@@ -2,8 +2,8 @@
 // Copyright (c) 2026 sanyokkua and contributors
 //
 // options.cpp: FlatOut 2's table for the settings overlay (overlay/overlay_options.h; spec: porting-kit
-// docs/settings-overlay.md). Shared rows (games/common/engine_rows.inc) and Picture (Hor+, hooks.c). A frame-rate tweak
-// comes with their research and are proven in docs/settings-audit-flatout2.md before they ship.
+// docs/settings-overlay.md). Shared rows (games/common/engine_rows.inc), Picture (Hor+, hooks.c) and the 60 fps tweak (steplock.c);
+// each is proven in docs/settings-audit-flatout2.md.
 #include <cstdlib>
 
 #include "overlay.h"
@@ -23,6 +23,7 @@ void xa2_set_master_volume(float v);
 void game_picture_set(const char *screen);   // apple/mac_main.c
 extern volatile int nv2a_mtl_fps_overlay, nv2a_mtl_fps_corner, nv2a_mtl_fps_size;
 extern volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso;
+extern volatile int sl_fps60_want;   // steplock.c: taken over in the menus, so a race keeps the rate it started with
 }
 
 #include "../common/engine_rows.inc"
@@ -33,13 +34,15 @@ static void apply_picture(int choice, int at_start) {   // at start the host has
   if (!at_start) game_picture_set(k_screen_v[choice]);
 }
 
+static void apply_fps60(int choice, int) { sl_fps60_want = choice; }
+
 static const OverlayRow g_rows[] = {
   ROW_DISPLAY
   ROW_SCALE("FO2")
   {OV_GRAPHICS, 0, "Picture",
    "Chooses the shape of the picture. 4:3 is the Xbox's own; 16:9 and Screen show more of the track at the sides.",
-   "16:9 and Screen widen the view (the height stays as on the Xbox); the HUD and menus keep their 4:3 shape in the middle. Screen matches your display, up to 16:9.",
-   "Experimental. Wider views draw more scenery, so they cost a little speed.",
+   "16:9 and Screen widen the view (the height stays as on the Xbox). In a race the HUD moves to the screen's edges; menus keep their 4:3 shape in the middle. Screen matches your display, up to 16:9.",
+   "Races come out exactly as at 4:3. Wider views draw more scenery, so they cost a little speed.",
    k_screen, COUNT(k_screen), 0, 0, 0, "RECOMP_SCREEN", k_screen_v, apply_picture, 0, 0, 0, 0, 0},
   ROW_SHOW_FPS
   ROW_FPS_CORNER
@@ -49,6 +52,13 @@ static const OverlayRow g_rows[] = {
   ROW_GAMMA
   ROW_EFFECTS
   ROW_VOLUME
+  {OV_TWEAKS, 0, "60 fps",
+   "Runs the game at 60 pictures a second instead of the Xbox's 30.",
+   "Smoother motion in races and menus. The physics keep the Xbox's own 10 ms steps, so the cars drive the same.",
+   "Changes the race a little: the game draws some random numbers once a picture, so crashes, flying debris and the "
+   "other cars' race come out differently than at 30. Needs a faster Mac than 30 at the same scale. Changes in the "
+   "menus; a race keeps the rate it started with.",
+   k_off_on, COUNT(k_off_on), 0, 0, 1, "FO2_FPS60", k_01, apply_fps60, 0, 0, 0, 0, 0},
   ROW_KEYBOARD("Arrows or WASD drive; Space is the handbrake, Left Shift the nitro, Enter and Esc select and go back.")
 };
 
