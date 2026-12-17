@@ -548,6 +548,17 @@ def _make_condition(jcc, flag_setter, flag_ops):
             return f"({dest} != 0)", desc
         return None
 
+    # A join of cmp (or test) snapshots taken at different widths: only the
+    # conditions that read the width-normalised snapshots carry over.
+    if flag_setter in ("__mixed_width_cmp", "__mixed_width_test"):
+        width_free = {"je", "jz", "jne", "jnz"}
+        if flag_setter == "__mixed_width_cmp":
+            width_free |= {"jb", "jnae", "jae", "jnb", "jbe", "jna", "ja", "jnbe",
+                           "jl", "jge", "jle", "jg"}
+        if jcc not in width_free:
+            return None
+        return _make_condition(jcc, flag_setter[len("__mixed_width_"):], flag_ops)
+
     # A cmp/test that is not fused with its jcc snapshots its operands into
     # _fa/_fb (zero-extended) and _fas/_fbs (sign-extended) at the point the
     # comparison happens. Use those rather than re-reading registers that may
@@ -635,18 +646,20 @@ def _make_condition(jcc, flag_setter, flag_ops):
             return f"({a} > {b})", desc
         if jcc in ("jae", "jnb", "jnc"):
             return f"({a} >= {b})", desc
+        # An unordered compare (a NaN) sets ZF, PF and CF together, so the
+        # conditions that read CF or ZF are taken on it and jne is not.
         if jcc in ("jb", "jnae", "jc"):
-            return f"({a} < {b})", desc
+            return f"!({a} >= {b})", desc
         if jcc in ("jbe", "jna"):
-            return f"({a} <= {b})", desc
+            return f"!({a} > {b})", desc
         if jcc in ("je", "jz"):
-            return f"({a} == {b})", desc
+            return f"!({a} < {b} || {a} > {b})", desc
         if jcc in ("jne", "jnz"):
-            return f"({a} != {b})", desc
-        if jcc == "jp":
-            return f"0 /* {jcc}: unordered/NaN */", desc
-        if jcc == "jnp":
-            return f"1 /* {jcc}: ordered */", desc
+            return f"({a} < {b} || {a} > {b})", desc
+        if jcc in ("jp", "jpe"):
+            return f"({a} != {a} || {b} != {b}) /* unordered */", desc
+        if jcc in ("jnp", "jpo"):
+            return f"({a} == {a} && {b} == {b}) /* ordered */", desc
         return None
 
     # SF is the sign bit of the result at the OPERAND's width, not at 32 bits.

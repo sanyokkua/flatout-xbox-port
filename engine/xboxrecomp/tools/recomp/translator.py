@@ -52,12 +52,19 @@ def _merge_flag_states(states):
         return None
     if first[0] in ("cmp", "test") and len(first[1]) == 2:
         width = _operand_width(first[1][0]) or _operand_width(first[1][1])
+        mixed = False
         for kind, ops in states[1:]:
             if kind != first[0] or len(ops) != 2:
                 return None
             if (_operand_width(ops[0]) or _operand_width(ops[1])) != width:
-                return None
-        return first
+                mixed = True
+        # Each compare masks (_fa/_fb) and sign-extends (_fas/_fbs) its operands
+        # at its own width, so ZF and the unsigned and signed orders read from
+        # the snapshots are right whichever path ran. SF, OF and PF are not:
+        # _make_condition answers only the width-free conditions for this marker.
+        # Refusing the merge outright left `test eax,eax` / `test bl,bl` before a
+        # shared je as the never-assigned _flags (FlatOut 0x56D0F).
+        return ("__mixed_width_" + first[0], first[1]) if mixed else first
     return _merge_zero_flag(states)
 
 
