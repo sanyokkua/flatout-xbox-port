@@ -6,10 +6,12 @@
  * body under that name so a wrapper can call it. */
 #define RECOMP_GENERATED_CODE 1   /* the register names (eax, esp, ...) */
 #include <stdio.h>
+#include <time.h>
 #include <stdlib.h>
 #include <string.h>
 #include "recomp_funcs.h"
 #include "xdk/xdk_hooks.h"
+#include "steplock.h"
 
 /* ---- XDK 5849 library (bodies in engine/src/xdk; addresses found with tools/sigmatch.py from the NFSU2 XBE and
  * checked by disassembly) ---------------------------------------------------------------------------------------- */
@@ -234,6 +236,45 @@ void sub_00037690(void)
                     MEM32(car + 0x37B4), timer);
         last_car[slot] = car;
         last_key[slot] = key;
+        {   /* car updates a second (host clock) and how many cars, for the step research */
+            static uint32_t steps, cars[16], ncars;
+            static struct timespec t0;
+            struct timespec t;
+            uint32_t k;
+            clock_gettime(CLOCK_MONOTONIC, &t);
+            if (!t0.tv_sec)
+                t0 = t;
+            steps++;
+            for (k = 0; k < ncars && cars[k] != car; k++)
+                ;
+            if (k == ncars && ncars < 16)
+                cars[ncars++] = car;
+            if ((t.tv_sec - t0.tv_sec) * 1000000000L + (t.tv_nsec - t0.tv_nsec) >= 1000000000L) {
+                fprintf(stderr, "[steps] %u car updates, %u cars in %.3f s\n", steps, ncars,
+                        (t.tv_sec - t0.tv_sec) + (t.tv_nsec - t0.tv_nsec) / 1e9);
+                steps = ncars = 0;
+                t0 = t;
+            }
+        }
     }
     sub_00037690_gen();
+}
+
+/* QueryPerformanceCounter (XAPI, stdcall: one LARGE_INTEGER*, returns TRUE): a bare rdtsc. The step lock gives the
+ * game's timer objects a counter driven by its presents (steplock.c); every other caller reads the real one. */
+extern void sub_001B673F_gen(void);
+void sub_001B673F(void)
+{
+    uint64_t v;
+    /* in the timer's tick (0x15D9CA) its own caller's return address is 32 bytes up: 8 locals, 4 saved registers,
+     * the argument and this call's return */
+    if (fo1_lock_qpc(MEM32(esp), MEM32(esp) == 0x0015D9CFu ? MEM32(esp + 32) : 0, &v)) {
+        uint32_t p = MEM32(esp + 4);
+        MEM32(p) = (uint32_t)v;
+        MEM32(p + 4) = (uint32_t)(v >> 32);
+        eax = 1;
+        esp += 8;
+        return;
+    }
+    sub_001B673F_gen();
 }
