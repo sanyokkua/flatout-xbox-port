@@ -49,6 +49,11 @@ void fo2_pause_race_batch(void)
     last = c;
 }
 
+int fo2_race_running(void)
+{
+    return now_us() - atomic_load(&s_moved_us) < 250000u;
+}
+
 void fo2_pause_pad(uint32_t state)
 {
     static uint32_t done_gen, packet = 0x20000000u;

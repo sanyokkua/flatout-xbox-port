@@ -119,7 +119,7 @@ static void place(uint32_t start, uint32_t from, uint32_t to, float x0, float x1
     }
 }
 
-void wv_flush(uint32_t renderer)
+void wv_flush(void)
 {
     float s = wv_wide(), w = A->screen_w;
     uint32_t n = MEM32(A->quad_count), start, k, from = 0;
@@ -127,7 +127,7 @@ void wv_flush(uint32_t renderer)
     Box g = { 0, 0, 0, 0 };
     if (s == 1.0f || n == 0 || n > 256)
         return;
-    start = MEM32(renderer + A->quad_buf_off);
+    start = MEM32(A->quad_end) - 0x60u * n;
     edges = A->hud_edges && A->hud_edges();
     for (k = 0; k <= n; k++) {
         Box b = { 0, 0, 0, 0 };

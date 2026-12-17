@@ -24,6 +24,7 @@
 #include "view.h"
 #include "recomp_funcs.h"
 #include "common/wideview.h"
+#include "pause.h"
 
 /* Detail Distance research (FO1_DETAIL=<percent>; no settings row: see options.cpp). */
 volatile int fo1_detail_pct = 100;
@@ -45,10 +46,4 @@ static const uint32_t k_frustum_rets[] = {
     0
 };
 
-/* The HUD goes to the picture's edges while a race is loaded: the world object [0x2AE060] exists (unverified in menus). */
-static int fo1_hud(void)
-{
-    return MEM32(0x002AE060u) != 0;
-}
-
-const WideViewAddrs game_wideview_addrs = { k_frustum_rets, 0x003ABBD0u, 0x12Cu, 640.0f, fo1_hud };
+const WideViewAddrs game_wideview_addrs = { k_frustum_rets, 0x003ABBD0u, 0x003ABBD4u, 640.0f, fo1_race_running };

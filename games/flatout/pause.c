@@ -33,9 +33,23 @@ static uint64_t now_us(void)
     return (uint64_t)t.tv_sec * 1000000u + (uint64_t)t.tv_nsec / 1000u;
 }
 
+static _Atomic uint64_t s_moved_us;     /* when the race clock (world +0xF24C) last moved */
+
 void fo1_pause_race_batch(void)
 {
-    atomic_store(&s_last_batch_us, now_us());
+    static int32_t last;
+    uint32_t world = MEM32(0x002AE060u);
+    int32_t c = world ? (int32_t)MEM32(world + 0xF24Cu) : 0;
+    uint64_t t = now_us();
+    atomic_store(&s_last_batch_us, t);
+    if (c != last)
+        atomic_store(&s_moved_us, t);
+    last = c;
+}
+
+int fo1_race_running(void)
+{
+    return now_us() - atomic_load(&s_moved_us) < 250000u;
 }
 
 static int racing(void)

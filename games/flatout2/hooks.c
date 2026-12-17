@@ -266,13 +266,13 @@ static const uint32_t k_frustum_rets[] = {
     0
 };
 
-const WideViewAddrs game_wideview_addrs = { k_frustum_rets, 0x00429588u, 0x130u, 640.0f, fo2_in_race };
+const WideViewAddrs game_wideview_addrs = { k_frustum_rets, 0x00429588u, 0x0042958Cu, 640.0f, fo2_race_running };
 
 /* The 2D queue's flush (thiscall on the renderer; buffer [this+0x130], count [0x429588]): the HUD to the edges. */
 extern void sub_001B7260_gen(void);
 void sub_001B7260(void)
 {
-    wv_flush(ecx);
+    wv_flush();
     sub_001B7260_gen();
 }
 
@@ -330,4 +330,24 @@ void sub_001929E0(void)
     wv_hold(1);
     sub_001929E0_gen();
     wv_hold(0);
+}
+
+/* D3DDevice_SetGammaRamp (stdcall Flags, const D3DGAMMARAMP *: red[256], green[256], blue[256]). The game builds its
+ * ramp once (0x1BE9B1..0x1BEAC2) and the Xbox applies it at scan-out. Research probe: log what the game asks for. */
+extern void sub_0023B660_gen(void);
+void sub_0023B660(void)
+{
+    uint32_t flags = MEM32(esp + 4), p = MEM32(esp + 8);
+    static int logged;
+    if (logged++ < 4 && p) {
+        fprintf(stderr, "[gamma] SetGammaRamp flags %u:", flags);
+        for (int c = 0; c < 3; c++) {
+            fprintf(stderr, " %c", "rgb"[c]);
+            for (int i = 0; i < 256; i += 16)
+                fprintf(stderr, " %u", MEM8(p + 256u * c + i));
+            fprintf(stderr, " %u", MEM8(p + 256u * c + 255));
+        }
+        fprintf(stderr, "\n");
+    }
+    sub_0023B660_gen();
 }

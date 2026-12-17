@@ -396,7 +396,7 @@ void sub_0013D440(void)
 extern void sub_0013D140_gen(void);
 void sub_0013D140(void)
 {
-    wv_flush(ecx);
+    wv_flush();
     sub_0013D140_gen();
 }
 
