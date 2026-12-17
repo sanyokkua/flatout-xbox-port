@@ -344,6 +344,10 @@ int main(int argc, char **argv)
     }
     overlay_settings_load();
     set_picture_shape();
+#ifdef OVERLAY_PREFIX
+    if (getenv(OVERLAY_PREFIX "_OVERLAY_SHOT"))    /* the renderer (a library without the prefix) keeps the drawable */
+        setenv("RECOMP_OVERLAY_SHOT", "1", 0);
+#endif
     game_pad_setup();
 
     if (__builtin_available(macOS 14, *))
