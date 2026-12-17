@@ -26,9 +26,9 @@ float fo1_wide(void);
 /* After the frustum builder (0x160520) for a main view: widen its left/right bounds. */
 void fo1_wide_frustum(uint32_t ret, uint32_t frustum);
 
-/* The particle culler: the stock 4:3 bounds of a widened frustum for one call (returns the factor to give back). */
-float fo1_wide_unwiden(uint32_t frustum);
-void fo1_wide_rewiden(uint32_t frustum, float s);
+/* The particle culler: the stock 4:3 bounds of a widened frustum for one call (returns a slot to give back). */
+int fo1_wide_unwiden(uint32_t frustum);
+void fo1_wide_rewiden(uint32_t frustum, int slot);
 
 /* World-anchored 2D (names, flares): no squeeze while on. */
 void fo1_wide_hold(int on);

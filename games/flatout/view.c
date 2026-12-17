@@ -43,7 +43,7 @@ float fo1_wide(void)
 
 /* The main-view frustums widened this frame, with the left bound they were given, so the particle culler can see the
  * stock bounds (and only of a frustum that is still the widened one). */
-static struct { uint32_t f; float left, s; } s_widened[8];
+static struct { uint32_t f; float left, right, wide_left, wide_right; } s_widened[8];
 static unsigned s_widened_next;
 static int s_no_squeeze;
 
@@ -64,34 +64,39 @@ void fo1_wide_frustum(uint32_t ret, uint32_t f)
     s = fo1_wide();
     if (s == 1.0f)
         return;
-    MEMF(f) = MEMF(f) * s;
-    MEMF(f + 4) = MEMF(f + 4) * s;
-    s_widened[s_widened_next % 8].f = f;
-    s_widened[s_widened_next % 8].left = MEMF(f);
-    s_widened[s_widened_next % 8].s = s;
-    s_widened_next++;
+    {
+        unsigned k = s_widened_next++ % 8;
+        s_widened[k].f = f;
+        s_widened[k].left = MEMF(f);
+        s_widened[k].right = MEMF(f + 4);
+        MEMF(f) = MEMF(f) * s;
+        MEMF(f + 4) = MEMF(f + 4) * s;
+        s_widened[k].wide_left = MEMF(f);
+        s_widened[k].wide_right = MEMF(f + 4);
+    }
 }
 
-float fo1_wide_unwiden(uint32_t f)
+/* The stock bounds back, exactly as the builder made them (no division), for one call; -1 when f is not a frustum
+ * widened this frame. */
+int fo1_wide_unwiden(uint32_t f)
 {
     unsigned i;
     for (i = 0; i < 8; i++) {
-        if (s_widened[i].f == f && s_widened[i].s != 0.0f && MEMF(f) == s_widened[i].left) {
-            float s = s_widened[i].s;
-            MEMF(f) = MEMF(f) / s;
-            MEMF(f + 4) = MEMF(f + 4) / s;
-            return s;
+        if (s_widened[i].f == f && MEMF(f) == s_widened[i].wide_left && MEMF(f + 4) == s_widened[i].wide_right) {
+            MEMF(f) = s_widened[i].left;
+            MEMF(f + 4) = s_widened[i].right;
+            return (int)i;
         }
     }
-    return 1.0f;
+    return -1;
 }
 
-void fo1_wide_rewiden(uint32_t f, float s)
+void fo1_wide_rewiden(uint32_t f, int slot)
 {
-    if (s == 1.0f)
+    if (slot < 0 || s_widened[slot].f != f)
         return;
-    MEMF(f) = MEMF(f) * s;
-    MEMF(f + 4) = MEMF(f + 4) * s;
+    MEMF(f) = s_widened[slot].wide_left;
+    MEMF(f + 4) = s_widened[slot].wide_right;
 }
 
 void fo1_wide_hold(int on)

@@ -127,6 +127,7 @@ static uint64_t virtual_tsc(void)
 }
 
 static uint32_t s_interval_seen;
+static int s_interval_changed;      /* the word is ours, not the title's */
 
 /* 60 fps (research, FO1_FPS60=1): the title creates its device with D3DPRESENT_INTERVAL_TWO (sub_001BDDE0 copies the
  * presentation interval to [0x1C9E8C], which the present functions 0x1C5B90 / 0x1C5D80 read at every present). Asking
@@ -141,7 +142,7 @@ static void fps60_apply(void)
         const char *e = getenv("FO1_FPS60");
         fo1_fps60 = e && *e == '1';
     }
-    if ((w & 0x7u) == 2u)
+    if ((w & 0x7u) == 2u && !s_interval_changed)
         s_interval_seen = w;                    /* the title's own interval word */
     if (!s_interval_seen)
         return;
@@ -150,8 +151,10 @@ static void fps60_apply(void)
         if (!said++)
             fprintf(stderr, "[lock] 60 fps: present interval 1 instead of the title's 2\n");
         MEM32(0x001C9E8Cu) = (s_interval_seen & ~0x7u) | 1u;
-    } else if (!fo1_fps60 && w != s_interval_seen) {
-        MEM32(0x001C9E8Cu) = s_interval_seen;   /* the tweak turned off again */
+        s_interval_changed = 1;
+    } else if (!fo1_fps60 && s_interval_changed) {
+        MEM32(0x001C9E8Cu) = s_interval_seen;   /* the switch turned off again: the title's own word, once */
+        s_interval_changed = 0;
     }
 }
 

@@ -334,7 +334,8 @@ void sub_001C5D80(void)
     sub_001C5D80_gen();
 }
 
-/* Detail Distance (view.h): the track's object cull (thiscall, args camera, list, float k / tan(hfov/2)).
+/* Detail Distance (view.h): the track's object cull (thiscall; stack: camera, list, unused, float k / tan(hfov/2):
+ * the caller reserves the float's slot first, at 0x8D881, and pushes three more).
  * sub_00119820, called from here, rejects a leaf when its depth reaches 300.0 ([0x274C48], also read by three other
  * functions, so it is changed only for this call) or the leaf's coefficient times arg 3. Both scale by the row's
  * factor; at 100 % nothing is touched. Drawing only: the cull feeds the draw list. */
@@ -348,7 +349,7 @@ void sub_00119B00(void)
     }
     {
         float limit = MEMF(0x00274C48u);
-        MEMF(esp + 12) = MEMF(esp + 12) * f;
+        MEMF(esp + 16) = MEMF(esp + 16) * f;
         MEMF(0x00274C48u) = limit * f;
         sub_00119B00_gen();
         MEMF(0x00274C48u) = limit;
@@ -384,9 +385,9 @@ extern void sub_000894A0_gen(void);
 void sub_000894A0(void)
 {
     uint32_t f = MEM32(esp + 4) + 0xF0u;
-    float s = fo1_wide_unwiden(f);
+    int slot = fo1_wide_unwiden(f);
     sub_000894A0_gen();
-    fo1_wide_rewiden(f, s);
+    fo1_wide_rewiden(f, slot);
 }
 
 /* World-anchored 2D, projected with the wide camera already: not squeezed. */
