@@ -1,7 +1,7 @@
 # Porting FlatOut (Xbox, USA)
 
-How the port was made: cause, fix and evidence for each step. Facts about the disc are in
-[RESEARCH-flatout.md](RESEARCH-flatout.md) (to come); the settings proof is in `settings-audit-flatout.md` (to come).
+How the port was made: cause, fix and evidence for each step. The settings proof is in
+[settings-audit.md](settings-audit.md).
 
 ## The disc
 
