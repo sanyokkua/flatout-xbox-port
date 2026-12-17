@@ -13,5 +13,13 @@
  {"start": "0x0021DF56", "note": "x87 return tail (fstp st0; fldz; ret): jmp from 0x21F814 and 0x21F84A, fall-through from 0x21DF54"},
  {"start": "0x0021E010", "note": "return tail (or cl,cl; ret): jg at 0x21E007 skips the store at 0x21E009, which falls through into it"},
  {"start": "0x0008FA40", "note": "call at 0x91110 (a switch case of sub_00090960); starts after switch tables and int3 padding at 0x8FA3E-0x8FA3F, ends in ret 4"},
- {"start": "0x001E68A0", "note": "a vtable thunk after int3 padding (mov ecx,[esp+4]; jmp [eax+0xD4]); no prologue, reached only through a pointer; icall failed at the main menu (fo2boot5)"}
+ {"start": "0x001E68A0", "note": "a vtable thunk after int3 padding (mov ecx,[esp+4]; jmp [eax+0xD4]); no prologue, reached only through a pointer; icall failed at the main menu (fo2boot5)"},
+ {"start": "0x0005D960", "note": "Lua C function, the Settings table's __index (pushed at 0x5E116): every Options value the menu scripts read"},
+ {"start": "0x0005DB60", "note": "Lua C function, the Settings table's __newindex (registered at 0x5E131): every Options value the menu scripts write (FlatOut 1's volume-slider bug)"},
+ {"start": "0x0005DEF0", "note": "Lua C function GetValueMin (registered at 0x5E358)"},
+ {"start": "0x0010FA00", "note": "Lua C function GetSignInResult (registered at 0x1114D7); a clean start after int3 padding that the lifter folded into the function before it"},
+ {"start": "0x001107C0", "note": "Lua C function GetUserId (registered at 0x11143F)"},
+ {"start": "0x00067860", "note": "immediate-only target (pushed at 0x6E008 as a callback to 0x653A0): clean start, no lifted code"},
+ {"start": "0x00085960", "note": "immediate-only target (pushed at 0x795DE to 0x65310): a thunk, mov ecx,[esp+8]; jmp 0x856D0"},
+ {"start": "0x001AFC00", "note": "immediate-only target (pushed at 0x1B005A as a callback to 0x19F580): clean start, no lifted code"}
 ]
