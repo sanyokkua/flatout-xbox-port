@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 sanyokkua and contributors
+//
+// options.cpp: FlatOut 2's table for the settings overlay (overlay/overlay_options.h; spec: porting-kit
+// docs/settings-overlay.md). Bring-up: the shared rows only (games/common/engine_rows.inc). Game rows (Picture, a
+// frame-rate tweak) come with their research and are proven in docs/settings-audit-flatout2.md before they ship.
+#include <cstdlib>
+
+#include "overlay.h"
+#include "overlay_options.h"
+
+#ifndef PORT_COMMIT
+#define PORT_COMMIT "local"
+#endif
+
+using namespace ov;
+
+#define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
+
+extern "C" {
+void nv2a_mtl_post_reload(void);
+void xa2_set_master_volume(float v);
+void game_picture_set(const char *screen);   // apple/mac_main.c
+extern volatile int nv2a_mtl_fps_overlay, nv2a_mtl_fps_corner, nv2a_mtl_fps_size;
+extern volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso;
+}
+
+#include "../common/engine_rows.inc"
+
+static const OverlayRow g_rows[] = {
+  ROW_DISPLAY
+  ROW_SCALE("FO2")
+  ROW_SHOW_FPS
+  ROW_FPS_CORNER
+  ROW_FPS_SIZE
+  ROW_FXAA("FO2")
+  ROW_ANISO("FO2")
+  ROW_GAMMA
+  ROW_EFFECTS
+  ROW_VOLUME
+  ROW_KEYBOARD("Arrows or WASD drive; Space is the handbrake, Left Shift the nitro, Enter and Esc select and go back.")
+};
+
+static void fo2_paths(OverlayPaths *out) {
+  out->game = getenv("RECOMP_GAME_DIR");
+  out->saves = getenv("XDG_DATA_HOME");
+}
+static const OverlayGameInfo g_info = {"FlatOut 2", "Xbox", OV_PAD_XBOX, fo2_paths, 0};
+
+// Default keys by pad position. Bring-up: FlatOut's layout; to be checked against FlatOut 2's own controls screen.
+static const OverlayControl g_controls[] = {
+  {XB_R, "Throttle", "W", nullptr},
+  {XB_L, "Brake, reverse", "S", nullptr},
+  {XB_A, "Handbrake; select", "Space|Return|Keypad Enter", nullptr},
+  {XB_B, "Nitro; back", "Left Shift|Escape|Backspace", nullptr},
+  {XB_X, "Gear down", "Q", nullptr},
+  {XB_Y, "Gear up", "E", nullptr},
+  {XB_BLACK, "Look back", "B", nullptr},
+  {XB_WHITE, "Reset car", "R", nullptr},
+  {XB_START, "Pause", "P|Return|Keypad Enter", nullptr},
+  {XB_BACK, "Camera", "C|Tab", nullptr},
+  {XB_UP, "Menus", "Up", nullptr},
+  {XB_DOWN, "Menus", "Down", nullptr},
+  {XB_LEFT, "Steer; menus", "Left", nullptr},
+  {XB_RIGHT, "Steer; menus", "Right", nullptr},
+  {XB_LSTICK_X, "Steer; menus", "Right|D", "Left|A"},
+  {XB_LSTICK_Y, "Menus", "Up", "Down"},
+  {XB_RSTICK_X, "Not used (Layout #1)", "L", "J"},
+  {XB_RSTICK_Y, "Not used (Layout #1)", "I", "K"},
+};
+
+static const char *const g_about[] = {
+  "Built on xboxrecomp (sp00nz, MIT), parts of xemu (LGPL-2.1) and nfsu1-sw (antoxa2584x). Full credits: the README.",
+  "Not affiliated with Bugbear Entertainment, Empire Interactive or Microsoft. Build " PORT_COMMIT ", macOS arm64, Metal.",
+  nullptr,
+};
+
+namespace ov {
+bool settings_save();
+}
+
+extern "C" {
+void game_settings_flush(void) { ov::settings_save(); }
+
+const OverlayRow *overlay_game_rows(int *count) { *count = COUNT(g_rows); return g_rows; }
+const OverlayGameInfo *overlay_game_info(void) { return &g_info; }
+const OverlayControl *overlay_game_controls(int *count) { *count = COUNT(g_controls); return g_controls; }
+const char *const *overlay_game_about(void) { return g_about; }
+}

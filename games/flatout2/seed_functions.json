@@ -1,0 +1,11 @@
+[
+ {"start": "0x002D63C4", "note": "XPP USB device-driver table entry; FlatOut's 0x26AF04 by signature (tools/sigmatch.py), whose icall failed in FlatOut's first boot"},
+ {"start": "0x002D8187", "note": "XPP USB device-driver table entry after a ret; FlatOut's 0x26CCC7 by signature"},
+ {"start": "0x002D7B68", "note": "XPP USB device-driver table entry after a ret; FlatOut's 0x26C6A8 by signature"},
+ {"start": "0x002D7733", "note": "XPP USB device-driver table entry after a ret; FlatOut's 0x26C273 by signature"},
+ {"start": "0x002D7785", "note": "XPP USB device-driver table entry after a ret; FlatOut's 0x26C2C5 by signature"},
+ {"start": "0x002D6CBF", "note": "XPP USB device-driver table entry after a ret; FlatOut's 0x26B7FF by signature"},
+ {"start": "0x002DA99E", "note": "XPP USB device-driver table entry after a ret; FlatOut's 0x26F4DE by signature"},
+ {"start": "0x002DD72F", "note": "XPP USB device-driver table entry after a ret; FlatOut's 0x2722D1 by signature"},
+ {"start": "0x002A0118", "note": "XNET method reached only by pointer; FlatOut's 0x1FDA18 by signature"}
+]
