@@ -136,3 +136,23 @@ is not offered. Race at 4:3 vs Hor+ 16:9 (seed 1234, scripted pad): race clock, 
 identical over 2,369 batches; the car hashes differ from batch 723 by one word, a heap pointer at car `+0x78` (car
 dumps at batch 1500), which the wider view's allocations move. The game's own widescreen flag on or off does not change
 the race either (fo2ws_on / fo2ws_off: 2,643 batches identical).
+
+## Picture brightness: no HDR, the game's own screen curve (2026-12-17)
+
+The owner felt the sky and the road looked over-bright ("like HDR").
+
+- **No HDR.** The game renders into 8-bit targets, and the port presents through a plain 8-bit (SDR) layer. The game's
+  bloom (track data: BloomIntensity, ColorBloom, MaxOverBrighting; post-process class at 0x1BDDB0, passes 0x1BC530 /
+  0x1BC760 / 0x1BCF00) is drawn by the game itself, and our register-combiner emulation clamps as the NV2A does.
+- **Cause: the screen curve was dropped.** `Data.Effect.Gamma.xbox` (RGB_Multiplier, RGB_Offset; defaults 1.0811 and
+  -20.68, overridden by track data) is turned into a ramp at 0x1BE8C0 and given to D3DDevice_SetGammaRamp (0x23B660,
+  flags 0: loaded at the next vblank by 0x23DCD0 into the video DAC's palette, PRMDIO 0x6813C8/C9). The Xbox maps every
+  pixel it sends to the TV through that palette; the port showed the frame buffer as it is.
+- **The race ramp measured** (Pinegrove, every 16th level): red 0 6 23 40 57 74 90 107 124 141 158 174 191 208 225 241
+  255; green and blue 0 6 22 38 54 70 86 102 118 134 150 166 182 198 214 230 245. So on the Xbox the race is about 10
+  levels darker in green and blue, warmer, and whites stop at 245.
+- **Fix:** the shared XDK hook `xdk_d3d_dac_palette` (engine/src/xdk) takes the ramp from the palette load into
+  `kernel/video_gamma.c`; the present shaders apply it per level before the Gamma row's look. FlatOut (0x1BD150) only
+  loads the identity ramp, so its picture does not change.
+- **Proof:** FlatOut 2 presented pixels (RECOMP_SHOT_PRESENTED=1, race batch 400) equal ramp(frame buffer) with a mean
+  error of 2-3 levels from scaling the shot (5-10 without the ramp); seeded races of both games identical to before.
