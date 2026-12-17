@@ -79,6 +79,7 @@ void sub_000E01D0(void)
 #include <stdlib.h>
 #include <time.h>
 #include "common/steplock.h"
+#include "pause.h"
 
 static int fo2_in_race(void)
 {
@@ -96,6 +97,7 @@ const StepLockAddrs game_steplock_addrs = {
     .mt_state = 0x0032AC8Cu, .mt_index = 0x0032AC84u, .mt_ready = 0x0032AC80u,
     .world_batch = 0x11000u, .world_clock = 0x1107Cu,
     .car_pos = 0x1E0u, .car_hash_bytes = 0x4000u,   /* car_pos: the translation row of the car matrix at +0x1B0 */
+    .race_batch_hook = fo2_pause_race_batch,
 };
 
 /* QueryPerformanceCounter (XAPI, stdcall: one LARGE_INTEGER*, returns TRUE), FlatOut's 0x1B673F. The step lock owns the
@@ -213,8 +215,10 @@ void sub_002DDBF7(void)
 {
     uint32_t state = MEM32(esp + 8);
     sub_002DDBF7_gen();
-    if (eax == 0)
+    if (eax == 0) {
         sl_pad_state(state);
+        fo2_pause_pad(state);
+    }
 }
 
 /* D3D's Swap: the title still presents. */

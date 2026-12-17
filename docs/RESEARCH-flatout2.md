@@ -106,3 +106,15 @@ height (Vert-) [inferred from the code]. A Hor+ row can follow FlatOut's design 
 | 2D queue end [0x3ABBD4] | [0x42958C] (count [0x429588], ring of 0x100 quads) | read |
 | opponent names / sun / lens flare 0x50540 / 0x11F240 / 0x11F730 | 0x7EA80 / 0x1924F0 / 0x1929E0 | inferred / read / read |
 | particle culler 0x894A0 | not found (0x19A130 a candidate) | open |
+
+## Pad record and replay, pause (2026-12-17)
+
+| Run | What | Result |
+|---|---|---|
+| fo2rec / fo2rep | a race driven by live pad commands (throttle, steering, brake) with `FO2_PAD_RECORD`, then replayed with `FO2_PAD_REPLAY` only, fresh profile both | 3,273 race batches identical; the replay walked the same menus (profile, career, the Chili bought) |
+| fo2pause | settings menu opened in a race (`FO2_OVERLAY_SCRIPT`) | Start pressed once at race clock 52.9 s; no race batch after it; the game's own pause menu ("Current standings", Continue Race) shown |
+
+Outside a race the replay keys by GUI frame, which stays 0 through the intro movies: presses there collapse, so a replay
+watches the movies in full and is slower in wall time, but reaches the same menus. The pause (`games/flatout2/pause.c`)
+presses Start only while the race clock moved within the last 250 ms, so it never unpauses a paused race. Not verified:
+the menu opened during the countdown or the finish.
