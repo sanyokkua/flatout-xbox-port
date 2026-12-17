@@ -18,6 +18,8 @@
  *                          three floats as hex) and a hash of its first 0x4000 bytes (heap pointers skipped); after '|' the host parts (GUI
  *                          frame, vblanks, wall s). Compare runs with cut -d'|' -f1.
  *   FO1_PAD_STEPS=<script> pad 1 by race batch: "batch:buttons:batches,...", buttons as RECOMP_PAD_SCRIPT's plus sl/sr
+ *   FO1_PAD_MS=1           FO1_PAD_STEPS counts ms of the game's time since the race loaded instead of batches (the same
+ *                          input at 30 and 60 fps)
  *                          (left stick full left/right). In a race it replaces what XInputGetState returns.
  *   FO1_PAD_RECORD=<file>  write pad 1 as the title reads it, one line each change: GUI frame, race batch, 18 bytes hex.
  *   FO1_PAD_REPLAY=<file>  play such a file back instead of the pad: by GUI frame outside a race, by race batch in one.
@@ -139,14 +141,16 @@ static int s_interval_changed;      /* the word is ours, not the title's */
  * for one vblank instead doubles the game loop's frames; the physics keeps its 10 ms solver steps. Applied at the game
  * loop's own frame read, on the game thread. */
 volatile int fo1_fps60 = -1;
-
-static void fps60_apply(void)
+volatile int fo1_fps60_want = -1;              /* the overlay's choice; taken over outside a race */
+static void fps60_apply(uint32_t caller)
 {
     uint32_t w = MEM32(0x001C9E8Cu);            /* 0x80000002 in FlatOut: a flag bit and the vblank count */
-    if (fo1_fps60 < 0) {
+    if (fo1_fps60_want < 0) {
         const char *e = getenv("FO1_FPS60");
-        fo1_fps60 = e && *e == '1';
+        fo1_fps60_want = e && *e == '1';
     }
+    if (fo1_fps60 < 0 || caller == 0x0006A13Bu)  /* menus read 0x6A13B, races 0xA6869: a race keeps its rate */
+        fo1_fps60 = fo1_fps60_want;
     if ((w & 0x7u) == 2u && !s_interval_changed)
         s_interval_seen = w;                    /* the title's own interval word */
     if (!s_interval_seen)
@@ -178,7 +182,7 @@ int fo1_lock_qpc(uint32_t ret, uint32_t timer_caller, uint64_t *out)
     if (!fo1_lock_on() || (ret != 0x0015D9CFu && ret != 0x0015DA8Cu && ret != 0x0015DB26u))
         return 0;
     if (ret == 0x0015D9CFu && frame_site(timer_caller)) {
-        fps60_apply();
+        fps60_apply(timer_caller);
         atomic_fetch_add(&s_vblanks, present_vblanks());
         s_spin_waits++;
         atomic_store(&s_last_present_us, now_us());
@@ -452,9 +456,14 @@ void fo1_pad_state(uint32_t state)
         memcpy(x, s_play[s_play_i].pad, 18);
         changed = 1;
     } else if (s_pad_n > 0 && s_race_frame >= 0) {
+        static int by_ms = -1;
+        long now;
+        if (by_ms < 0)
+            by_ms = getenv("FO1_PAD_MS") && *getenv("FO1_PAD_MS") == '1';
+        now = by_ms ? (long)((atomic_load(&s_vblanks) - s_v0) * 1001u / 60u) : s_race_frame;
         memset(x, 0, 18);
         for (i = 0; i < s_pad_n; i++)
-            if (s_race_frame >= s_pad[i].at && s_race_frame < s_pad[i].at + s_pad[i].hold) {
+            if (now >= s_pad[i].at && now < s_pad[i].at + s_pad[i].hold) {
                 uint16_t w = (uint16_t)(x[0] | x[1] << 8 | s_pad[i].digital);
                 int b;
                 x[0] = (uint8_t)w;

@@ -23,6 +23,7 @@ static std::string g_picture;
 void game_picture_set(const char *screen) { g_picture = screen; }
 volatile int nv2a_mtl_fps_overlay, nv2a_mtl_fps_corner, nv2a_mtl_fps_size;
 volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso;
+volatile int fo1_fps60_want = -1;
 }
 
 static bool filled(const char *s) { return s && *s; }
@@ -50,7 +51,9 @@ int main() {
     CHECK(filled(r.label) && filled(r.what) && filled(r.see) && filled(r.risk));
     CHECK(labels.insert(r.label).second);
     CHECK(r.choices && r.n > 0 && r.def >= 0 && r.def < r.n);
-    CHECK(r.tweak == 0);                        // no game-changing tweak yet
+    // the one game-changing row is 60 fps, in Tweaks and off by default
+    CHECK(r.tweak == (std::strcmp(r.label, "60 fps") == 0));
+    if (r.tweak) CHECK(r.section == OV_TWEAKS && r.def == 0);
     const char *why = row_order_problem(&r);
     if (why) std::fprintf(stderr, "order: %s: %s\n", r.label, why);
     CHECK(why == nullptr);
@@ -65,6 +68,13 @@ int main() {
   CHECK(pic && !std::strcmp(pic->values[pic->def], "4:3"));
   CHECK(find("Gamma") && find("Gamma")->def == 0);
   CHECK(find("Effects") && find("Effects")->def == 0);
+  // 60 fps reaches the step lock (taken over there in the menus only)
+  const OverlayRow *fps = find("60 fps");
+  CHECK(fps && !std::strcmp(fps->key, "FO1_FPS60"));
+  fps->apply(1, 0);
+  CHECK(fo1_fps60_want == 1);
+  fps->apply(0, 0);
+  CHECK(fo1_fps60_want == 0);
   // the Picture row reaches the host live
   pic->apply(1, 0);
   CHECK(g_picture == "fit");

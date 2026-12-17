@@ -24,6 +24,7 @@ void xa2_set_master_volume(float v);
 void game_picture_set(const char *screen);   // apple/mac_main.c
 extern volatile int nv2a_mtl_fps_overlay, nv2a_mtl_fps_corner, nv2a_mtl_fps_size;
 extern volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso;
+extern volatile int fo1_fps60_want;   // steplock.c: taken over in the menus, so a race keeps the rate it started with
 }
 
 #include "../common/engine_rows.inc"
@@ -33,6 +34,8 @@ static const char *const k_screen_v[] = {"4:3", "fit", "screen"};
 static void apply_picture(int choice, int at_start) {   // at start the host has set the shape already
   if (!at_start) game_picture_set(k_screen_v[choice]);
 }
+
+static void apply_fps60(int choice, int) { fo1_fps60_want = choice; }
 
 static const OverlayRow g_rows[] = {
   ROW_DISPLAY
@@ -50,6 +53,13 @@ static const OverlayRow g_rows[] = {
   ROW_GAMMA
   ROW_EFFECTS
   ROW_VOLUME
+  {OV_TWEAKS, 0, "60 fps",
+   "Runs the game at 60 pictures a second instead of the Xbox's 30.",
+   "Smoother motion in races and menus. The physics keep the Xbox's own 10 ms steps, so the cars drive the same.",
+   "Changes the race a little: the game draws some random numbers once a picture, so crashes, flying debris and the "
+   "other cars' race come out differently than at 30. Needs a faster Mac than 30 at the same scale. Changes in the "
+   "menus; a race keeps the rate it started with.",
+   k_off_on, COUNT(k_off_on), 0, 0, 1, "FO1_FPS60", k_01, apply_fps60, 0, 0, 0, 0, 0},
   ROW_KEYBOARD("Arrows or WASD drive; Space is the handbrake, Left Shift the nitro, Enter and Esc select and go back.")
 };
 
