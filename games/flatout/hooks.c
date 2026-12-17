@@ -12,6 +12,7 @@
 #include "recomp_funcs.h"
 #include "xdk/xdk_hooks.h"
 #include "steplock.h"
+#include "view.h"
 
 /* ---- XDK 5849 library (bodies in engine/src/xdk; addresses found with tools/sigmatch.py from the NFSU2 XBE and
  * checked by disassembly) ---------------------------------------------------------------------------------------- */
@@ -331,4 +332,84 @@ void sub_001C5D80(void)
 {
     fo1_lock_swap();
     sub_001C5D80_gen();
+}
+
+/* Detail Distance (view.h): the track's object cull (thiscall, args camera, list, float k / tan(hfov/2)).
+ * sub_00119820, called from here, rejects a leaf when its depth reaches 300.0 ([0x274C48], also read by three other
+ * functions, so it is changed only for this call) or the leaf's coefficient times arg 3. Both scale by the row's
+ * factor; at 100 % nothing is touched. Drawing only: the cull feeds the draw list. */
+extern void sub_00119B00_gen(void);
+void sub_00119B00(void)
+{
+    float f = fo1_detail_factor();
+    if (f == 1.0f) {
+        sub_00119B00_gen();
+        return;
+    }
+    {
+        float limit = MEMF(0x00274C48u);
+        MEMF(esp + 12) = MEMF(esp + 12) * f;
+        MEMF(0x00274C48u) = limit * f;
+        sub_00119B00_gen();
+        MEMF(0x00274C48u) = limit;
+    }
+}
+
+/* Picture 16:9 / Screen (view.c): the frustum builder (thiscall on the bounds, ret 0x10) and the two 2D queue
+ * functions (stdcall, one pointer). */
+extern void sub_00160520_gen(void);
+void sub_00160520(void)
+{
+    uint32_t ret = MEM32(esp), f = ecx;
+    sub_00160520_gen();
+    fo1_wide_frustum(ret, f);
+}
+
+extern void sub_0013D440_gen(void);
+void sub_0013D440(void)
+{
+    sub_0013D440_gen();
+    fo1_wide_quad();
+}
+
+extern void sub_0013D3F0_gen(void);
+void sub_0013D3F0(void)
+{
+    sub_0013D3F0_gen();
+    fo1_wide_quad();
+}
+
+/* The particle culler (thiscall, arg 1 the camera; its bounds at camera+0xF0) sees the stock 4:3 view (view.c). */
+extern void sub_000894A0_gen(void);
+void sub_000894A0(void)
+{
+    uint32_t f = MEM32(esp + 4) + 0xF0u;
+    float s = fo1_wide_unwiden(f);
+    sub_000894A0_gen();
+    fo1_wide_rewiden(f, s);
+}
+
+/* World-anchored 2D, projected with the wide camera already: not squeezed. */
+extern void sub_00050540_gen(void);
+void sub_00050540(void)
+{
+    fo1_wide_hold(1);
+    sub_00050540_gen();
+    fo1_wide_hold(0);
+}
+
+extern void sub_0011F240_gen(void);
+void sub_0011F240(void)
+{
+    fo1_wide_hold(1);
+    sub_0011F240_gen();
+    fo1_wide_hold(0);
+}
+
+extern void sub_0011F730_gen(void);
+void sub_0011F730(void)
+{
+    fo1_wide_hold(1);
+    sub_0011F730_gen();
+    fo1_wide_hold(0);
 }

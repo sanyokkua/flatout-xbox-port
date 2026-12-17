@@ -21,6 +21,7 @@ using namespace ov;
 extern "C" {
 void nv2a_mtl_post_reload(void);
 void xa2_set_master_volume(float v);
+void game_picture_set(const char *screen);   // apple/mac_main.c
 extern volatile int nv2a_mtl_fps_overlay, nv2a_mtl_fps_corner, nv2a_mtl_fps_size;
 extern volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso;
 }
@@ -38,6 +39,12 @@ static const char *const k_scale[] = {"1x", "1.5x", "2x", "2.5x", "3x", "4x", "5
 static const char *const k_scale_v[] = {"100", "150", "200", "250", "300", "400", "500", "600", "700", "800"};
 static void apply_scale(int choice, int) { nv2a_vk_scale_pct = std::atoi(k_scale_v[choice]); }
 
+static const char *const k_screen[] = {"4:3", "16:9", "Screen"};
+static const char *const k_screen_v[] = {"4:3", "fit", "screen"};
+static void apply_picture(int choice, int at_start) {   // at start the host has set the shape already
+  if (!at_start) game_picture_set(k_screen_v[choice]);
+}
+
 static void apply_fps_counter(int choice, int) { nv2a_mtl_fps_overlay = choice; }
 static const char *const k_fps_corner[] = {"Top left", "Top right", "Bottom left", "Bottom right"};
 static const char *const k_fps_corner_v[] = {"top_left", "top_right", "bottom_left", "bottom_right"};
@@ -50,6 +57,9 @@ static void apply_fxaa(int choice, int) { nv2a_vk_fxaa = choice; }
 static const char *const k_aniso[] = {"Off", "2x", "4x", "8x", "16x"};
 static const char *const k_aniso_v[] = {"1", "2", "4", "8", "16"};
 static void apply_aniso(int choice, int) { nv2a_vk_aniso = std::atoi(k_aniso_v[choice]); }
+
+// No Detail Distance row yet: scaling the game's object cull (hooks.c, sub_00119B00) by 4 changed no pixel at four
+// fixed race steps on Bay Amateur Run (docs/settings-audit.md); a row that changes nothing visible does not ship.
 
 static const char *const k_gamma[] = {"Original", "Modern", "Warm"};
 static const char *const k_gamma_v[] = {"original", "modern", "warm"};
@@ -88,6 +98,11 @@ static const OverlayRow g_rows[] = {
    "Draws the game with more dots than the Xbox did.", "A sharper picture in races and menus. Movies stay as they were.",
    "Bigger scales need a faster Mac and more graphics memory. If the Mac cannot keep up, the game runs slower.",
    k_scale, COUNT(k_scale), 2, 0, 0, "FO1_SCALE", k_scale_v, apply_scale, 0, 0, 0, 0, 0},
+  {OV_GRAPHICS, 0, "Picture",
+   "Chooses the shape of the picture. 4:3 is the Xbox's own; 16:9 and Screen show more of the track at the sides.",
+   "16:9 and Screen widen the view (the height stays as on the Xbox); the HUD and menus keep their 4:3 shape in the middle. Screen matches your display, up to 16:9.",
+   "Experimental. Wider views draw more scenery, so they cost a little speed.",
+   k_screen, COUNT(k_screen), 0, 0, 0, "RECOMP_SCREEN", k_screen_v, apply_picture, 0, 0, 0, 0, 0},
   {OV_GRAPHICS, 0, "Show FPS",
    "Shows two numbers in a corner: frames shown each second, and the slowest frame of that second in milliseconds.",
    "Small numbers with a thin dark outline, no box.",
