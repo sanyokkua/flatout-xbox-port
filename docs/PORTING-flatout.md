@@ -94,41 +94,45 @@ guest stack after n seconds (`engine/xboxrecomp/tools/stackwalk.py` turns it int
   debris consumers are unverified.
 - Car pose: world matrix at `car+0x150`, position `car+0x180`/`+0x184`/`+0x188` (Codex, from the matrix copies).
 
-**Step lock (research, `FO1_STEPLOCK=1`, off by default; `steplock.c`).** The timer objects' counter reads get a counter
-that moves by the title's flip interval at each present (2 vblanks = 1001/30 ms), as on an Xbox that never misses a
-vblank; every other reader keeps the real counter. A repeat read from the GUI spin with no present between waits one
-vblank (without this the spin ran 2.4 M times per wait and the game ran at half speed); 250 ms without a present follows
-real time (loads). With it: 8,550 presents in a 320 s run (the same as unlocked), timers 33/34 ms a frame, 800 car
-updates a second. Proof tools in the same file: `FO1_STEP_LOG`, `FO1_PAD_STEPS`, `FO1_PAD_RECORD`, `FO1_PAD_REPLAY`.
+**Step lock (`FO1_STEPLOCK=1`; `steplock.c`, arithmetic in `lock_logic.h`, `test_fo1_lock`).**
+- The timer objects' counter reads (the three QPC calls in `sub_0015D970` and its start/reset) get a virtual counter;
+  every other reader keeps the real one.
+- The counter moves only with the game loop's own frames: each read from the GUI accumulator (`0x6A13B`) or the race
+  loop's stopwatch (`0xA6869`) adds the title's present interval (`[0x1C9E8C]`, 2 vblanks = 1001/30 ms), once per loop
+  iteration, as on an Xbox that never misses a vblank. Counting presents instead (at the GPU trap, or at D3D Swap
+  `sub_001C5D80`) let a host-dependent number of presents fall between two stopwatch reads: at 4x the race gained 10 ms
+  at batch 23.
+- At the race loop's entry (`sub_000561F0`) the vblank arithmetic restarts and the race timer's carry is cleared.
+- 2 s without a frame read or a present: the counter follows real time and says so in the log (boot movies, loads).
 
-**Flag fallbacks.** A Codex pass classified all 323 conditions that read the never-assigned `_flags` (2026-12-17):
-293 are data decoded as code (D3DX tables, XONLINE strings, JPEG/PNG payloads, switch tables), 22 are bogus interior
-entries whose real owner lifts the branch correctly, 1 is a once-only guard after `lock xadd` (0x17FDD9, fixed: the
-sum of the atomic add is snapshotted, `test_lock_xadd_flags`), 1 is `sbb -> jg` (0x1CCC7C), 2 need flags carried per
-CFG edge (0x102E24, 0x1B4060), 1 needs ZF carried through a private CRT call (0x18E242, the inf/NaN path of a math
-routine) and 5 are joins of different setters (0x111D27 and 0x1120E7: `sub/add eax,4 -> jle` in SSE min/max helpers,
-which then read one element past the array; 0x1CD10E, 0x1CDA69, 0x1F6EFE). Open: a per-edge condition snapshot in the
-translator would fix the joins exactly.
+**Proof tools** (same file): `FO1_STEP_LOG` (one line per race batch: race clock, twister index and state hash, each
+car's position and a state hash without heap pointers), `FO1_PAD_STEPS` (pad by race batch), `FO1_PAD_RECORD` /
+`FO1_PAD_REPLAY`, `FO1_SEED` (the twister seeded at the race load with the game's own MT19937 init, so the loader's
+entrant shuffle no longer depends on `time(0)` at boot), `FO1_STALL=<batch>:<ms>`, `FO1_CAR_DUMP=<batch>:<file>`.
 
-**Movies.** FlatOut plays XMV files with XDK D3D's video overlay: `UpdateOverlay` (around 0x1C67BD) writes the PVIDEO
-registers, there are no 3D draws and no flips while a movie plays. Values seen: two surfaces at physical 0x01074000
-and 0x00FC7000 in turn, 720x480 in (`SIZE_IN` 0x01E002D0), shown as 640x480 at 0,0 (`DS_DX` 0x1200CD = 1.125 in 12.20
-fixed point), pitch 0x5C0, `FORMAT` bit 16 set = YUY2 byte order (checked by the colours of the logos), colour-key
-display off. The runtime converts the surface to BGRA (BT.601 video range, `pvideo.h`, `test_kernel_parts`) and draws
-it over the picture; with no flips the register thread presents it once a refresh, and a timed shot during a movie
-writes the overlay frame. Not done: colour-key display (logged when a title uses it), a source origin other than 0,
-and the overlay at Picture 16:9 / Screen (it is stretched with the picture today).
+**Evidence** (2026-12-17, M-series Mac, career Bay Amateur Run, `FO1_STEPLOCK=1 FO1_SEED=1234`, the same pad script:
+A at batch 20, throttle, a short steer, throttle; logs compared without the host fields):
 
-**Functions reached only through data.** XPP's USB device-driver table (0x26AC80..0x26AF04, data at the start of
-the XPP section) holds callbacks the disassembler never saw: 0x26AF04 has no code reference at all, and seven more
-(0x26B7FF, 0x26C273, 0x26C2C5, 0x26C6A8, 0x26CCC7, 0x26F4DE, 0x2722D1) start right after a `ret` and were merged
-into the function before them. A vtable at 0x2A57D8 has one more (0x142480). All 9 are seeds now; stubcheck stays at
-0 real stubs. `tools/ptrscan.py <id>` lists such starts (aligned pointers in data, or in code outside every function,
-to a clean start after a `ret` or padding); it finds all 9 when they are not seeded and leaves 44 candidates that are
-plain numbers in library data or case tables of functions the lifter split. Run it after every relift and review
-new lines.
+| Pair | Compared | Result |
+|---|---|---|
+| two runs at 1x | 3,018 race batches (100 s of race, a crash and the driver thrown out included) | identical, every field |
+| 1x against 4x (`FO1_SCALE=400`) | 3,019 batches | identical positions, race clock and twister; the full car hashes differed only by heap pointers (fixed in the hash) |
+| 1x against a 400 ms stall after batch 500 | 3,004 batches | identical positions, race clock and twister |
+| wall speed | batches 500-2,500 | 66.67 s of wall time for 66.73 s of race clock (real speed) |
 
-**Open from boot1:** `in`/`out` port access in D3D (0x1BFF1D, 0x1C0E30) and `wbinvd` run as no-ops.
+Without `FO1_SEED` the grid differs from run to run (the entrant shuffle uses the twister seeded at boot from the
+clock); that is the original game's behaviour and stays for players.
+
+## Pause (2026-12-17)
+
+The settings menu pauses a race with the game's own pause (`pause.c`). The overlay records the request; on the game
+thread, after `XInputGetState` (`sub_00272799`, polled by the race loop at `0x56793`), Start (`0x0010`) is pressed for
+one poll and released on the next, each with a new packet number (the title decodes only changed packets, `0x16886F`).
+Only in a running race: a race batch in the last 250 ms, race clock `[[0x2AE060]+0xF24C]` > 0, pause byte
+`[[0x2C65C0]+0x2810]` clear. Evidence: run pause2, menu opened at race clock 12.02 s: the game's PAUSED menu (Continue
+Race, Retry Race, Sound Options, Exit to Menu) and the race clock stopped at 12.05 s. Closing the settings menu leaves
+the game's pause menu up. Not verified: the menu opened during the countdown or at the finish (no press: clock <= 0 or
+no batches), split screen.
 
 ## For the kit back-port (open)
 

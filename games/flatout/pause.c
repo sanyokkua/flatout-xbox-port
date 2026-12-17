@@ -53,7 +53,11 @@ void fo1_pause_pad(uint32_t state)
     uint32_t gen = atomic_load(&s_pause_gen);
 
     if (phase == 0 && gen != done_gen) {
+        uint32_t world = MEM32(0x002AE060u), driver = MEM32(0x002C65C0u);
         done_gen = gen;
+        fprintf(stderr, "[pause] menu opened: world %08x clock %d driver %08x paused %u, last race batch %.0f ms ago\n",
+                world, world ? (int)MEM32(world + 0xF24Cu) : 0, driver, driver ? MEM8(driver + 0x2810u) : 0,
+                (now_us() - atomic_load(&s_last_batch_us)) / 1000.0);
         if (racing()) {
             phase = 1;
             fprintf(stderr, "[pause] settings menu: pressing the game's pause (Start)\n");
