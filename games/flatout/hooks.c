@@ -15,6 +15,7 @@
 #include "pause.h"
 #include "view.h"
 #include "common/wideview.h"
+#include "common/lod.h"
 
 /* ---- XDK 5849 library (bodies in engine/src/xdk; addresses found with tools/sigmatch.py from the NFSU2 XBE and
  * checked by disassembly) ---------------------------------------------------------------------------------------- */
@@ -443,3 +444,9 @@ void sub_0011F730(void)
     sub_0011F730_gen();
     wv_hold(0);
 }
+
+/* Detail Distance (common/lod.h): a model's LOD list append (thiscall on the list; stack: mesh, float distance;
+ * ret 8): [list + 8 * count] = mesh, distance; count++. Every LOD list goes through it (cars 0x30C3B.., track objects 0x117D1D / 0x11D1E1, loose objects 0x12390C with
+ * lods.ini's FadeInDynamicRanges 0/35/60/100 m, 0x66969). */
+extern void sub_0015ECE0_gen(void);
+void sub_0015ECE0(void) { lod_append(sub_0015ECE0_gen); }

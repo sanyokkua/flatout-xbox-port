@@ -3,7 +3,7 @@
  *
  * hooks.c -- FlatOut 2 (Xbox, USA/Europe): its addresses for the shared XDK 5849 library hooks, and the game's own
  * hooks. Bring-up: only what FlatOut needed at the same library code. Each address was found with tools/sigmatch.py
- * from FlatOut's XBE (one match each) and the AC'97 reset compared instruction by instruction (docs/RESEARCH-flatout2.md). */
+ * from FlatOut's XBE (one match each) and the AC'97 reset compared instruction by instruction (docs/PORTING-flatout2.md). */
 #define RECOMP_GENERATED_CODE 1   /* the register names (eax, esp, ...) */
 #include "recomp_funcs.h"
 #include "xdk/xdk_hooks.h"
@@ -77,12 +77,13 @@ void sub_000E01D0(void)
  * the heap ([0x35BB94]). D3D's present interval word 0x24C93C (device create 0x240A30, present 0x2487E0, Swap
  * sub_002489D0). MT19937 object 0x32AC80 (ready byte +0, index +4, state +0xC; init sub_001C2450 as FlatOut's).
  * World [0x32293C]: batch counter +0x11000, race clock ms +0x1107C. Addresses mapped from FlatOut by disassembly
- * (docs/RESEARCH-flatout2.md). */
+ * (docs/PORTING-flatout2.md). */
 #include <stdlib.h>
 #include <time.h>
 #include "common/steplock.h"
 #include "pause.h"
 #include "common/wideview.h"
+#include "common/lod.h"
 
 static int fo2_in_race(void)
 {
@@ -258,7 +259,7 @@ void sub_002489D0(void)
  * 0x1BE720). The port reports 4:3 to the game, as a 4:3 Xbox does (FO2_GAME_WIDE=1 keeps the game's own 16:9, for
  * comparison), and widens the 4:3 view as in FlatOut: the frustum builder 0x1E2480 (thiscall on the frustum) for the
  * five seen views, the 2D queue (0x1B7400 rectangles, 0x1B73B0 quads; drawn by 0x1B7260) with the race HUD at the
- * picture's edges, names and flares not squeezed (0x7EA80, 0x1924F0, 0x1929E0). Mapped from FlatOut by disassembly (docs/RESEARCH-flatout2.md). */
+ * picture's edges, names and flares not squeezed (0x7EA80, 0x1924F0, 0x1929E0). Mapped from FlatOut by disassembly (docs/PORTING-flatout2.md). */
 static const uint32_t k_frustum_rets[] = {
     0x000E1DC9u,   /* race camera (0xE1BF0) */
     0x000E12F9u,   /* main menu 3D (0xE1240) */
@@ -333,3 +334,8 @@ void sub_001929E0(void)
     sub_001929E0_gen();
     wv_hold(0);
 }
+
+/* Detail Distance (common/lod.h): a model's LOD list append (thiscall on the list; stack: mesh, float distance;
+ * ret 8): [list + 8 * count] = mesh, distance; count++. Every LOD list goes through it (the same function as FlatOut's 0x15ECE0, byte for byte). */
+extern void sub_001E0710_gen(void);
+void sub_001E0710(void) { lod_append(sub_001E0710_gen); }

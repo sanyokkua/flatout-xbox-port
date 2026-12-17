@@ -1,4 +1,4 @@
-# FlatOut 2 (Xbox): research
+# Porting FlatOut 2 (Xbox)
 
 Facts for the second game of this repository, read from the disc in place (2026-12-16) and from its `default.xbe`
 (2026-12-17). Marks: **[read]** from the disc or the code, **[inferred]** concluded, not proven.

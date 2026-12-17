@@ -22,7 +22,7 @@ void nv2a_mtl_post_reload(void);
 void xa2_set_master_volume(float v);
 void game_picture_set(const char *screen);   // apple/mac_main.c
 extern volatile int nv2a_mtl_fps_overlay, nv2a_mtl_fps_corner, nv2a_mtl_fps_size;
-extern volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso;
+extern volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso, nv2a_vk_square;
 extern volatile int sl_fps60_want;   // steplock.c: taken over in the menus, so a race keeps the rate it started with
 }
 
@@ -49,6 +49,8 @@ static const OverlayRow g_rows[] = {
   ROW_FPS_SIZE
   ROW_FXAA("FO2")
   ROW_ANISO("FO2")
+  ROW_SQUARE("FO2")
+  ROW_DETAIL("FO2")
   ROW_GAMMA
   ROW_EFFECTS
   ROW_VOLUME

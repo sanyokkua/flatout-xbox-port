@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 sanyokkua and contributors
 //
-// FlatOut's settings table against the porting kit's rules (docs/settings-overlay.md): every row has its three help
+// A game's settings table (games/<id>/options.cpp, built in with OVERLAY_PREFIX "FO1" / "FO2") against the porting kit's rules (docs/settings-overlay.md): every row has its three help
 // parts and real choices, labels and keys are used once, choices rise from left to right with the original first
 // (row_order_problem), and the rows that change the picture default to the Xbox's look. The host functions are stubbed.
 #include <cstdio>
@@ -22,8 +22,9 @@ void xa2_set_master_volume(float) {}
 static std::string g_picture;
 void game_picture_set(const char *screen) { g_picture = screen; }
 volatile int nv2a_mtl_fps_overlay, nv2a_mtl_fps_corner, nv2a_mtl_fps_size;
-volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso;
+volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso, nv2a_vk_square = 1;
 volatile int sl_fps60_want = -1;
+volatile int lod_pct = 100;
 }
 
 static bool filled(const char *s) { return s && *s; }
@@ -36,7 +37,7 @@ static const OverlayRow *find(const char *label) {
 }
 
 int main() {
-  char tmpl[] = "/tmp/fo1_table_test_XXXXXX";
+  char tmpl[] = "/tmp/game_table_test_XXXXXX";
   if (!mkdtemp(tmpl)) return 2;
   setenv("HOME", tmpl, 1);
   core_load();
@@ -70,11 +71,23 @@ int main() {
   CHECK(find("Effects") && find("Effects")->def == 0);
   // 60 fps reaches the step lock (taken over there in the menus only)
   const OverlayRow *fps = find("60 fps");
-  CHECK(fps && !std::strcmp(fps->key, "FO1_FPS60"));
+  CHECK(fps && std::string(fps->key) == std::string(OVERLAY_PREFIX) + "_FPS60");
   fps->apply(1, 0);
   CHECK(sl_fps60_want == 1);
   fps->apply(0, 0);
   CHECK(sl_fps60_want == 0);
+  // Detail Distance: the game's own distances by default; a choice reaches the LOD hook
+  const OverlayRow *det = find("Detail Distance");
+  CHECK(det && det->def == 0 && !std::strcmp(det->choices[0], "Original"));
+  det->apply(2, 0);
+  CHECK(lod_pct == 400);
+  det->apply(0, 0);
+  CHECK(lod_pct == 100);
+  // Square Pixels: on by default (the renderer's own default), live
+  const OverlayRow *sq = find("Square Pixels");
+  CHECK(sq && sq->def == 1);
+  sq->apply(0, 0);
+  CHECK(nv2a_vk_square == 0);
   // the Picture row reaches the host live
   pic->apply(1, 0);
   CHECK(g_picture == "fit");

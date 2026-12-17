@@ -204,9 +204,9 @@ add_test(NAME steplock_logic COMMAND test_steplock_logic)
 # The shared engine names no game (tests/shared_neutral.sh).
 add_test(NAME shared_neutral COMMAND sh ${REPO_DIR}/tests/shared_neutral.sh)
 
-# The game's settings table against the kit's rules (games/<id>/tests/table_test.cpp, when the game has one).
-if(GAME AND EXISTS ${GAME_DIR}/tests/table_test.cpp)
-    add_executable(game_table_test ${GAME_DIR}/tests/table_test.cpp ${GAME_OPTIONS_SRC} ${OVERLAY_CORE_SOURCES})
+# The game's settings table against the kit's rules (games/common/tests/table_test.cpp, the same rules for every game).
+if(GAME)
+    add_executable(game_table_test ${REPO_DIR}/games/common/tests/table_test.cpp ${GAME_OPTIONS_SRC} ${OVERLAY_CORE_SOURCES})
     target_include_directories(game_table_test PRIVATE ${OVERLAY_DIR} ${GAME_DIR})
     target_compile_definitions(game_table_test PRIVATE OVERLAY_PREFIX="${GAME_PREFIX}")
     target_compile_features(game_table_test PRIVATE cxx_std_17)

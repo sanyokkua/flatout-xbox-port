@@ -9,6 +9,7 @@ set(GAME_SOURCES
     ${GAME_DIR}/pause.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common/steplock.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common/wideview.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/common/lod.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common/boot.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common/diag.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/xdk/xdk_hooks.c
