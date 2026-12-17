@@ -86,3 +86,23 @@ draw nothing from the race's twister, and a raw-TSC seed path (0x1DF360 -> 0x8CD
 The car's position for the step log is the translation row of its matrix (`+0x1E0`; the matrix at `+0x1B0`) [read
 from two car dumps 30 batches apart]. `tools/record_race.sh` records a race a player drives (fresh profile, seed 1234,
 pad 1 as the game reads it) and replays it.
+
+## Picture shape: what FlatOut 2 has (2026-12-17, static reading, not run)
+
+FlatOut 2 has its own 16:9 path, FlatOut has none. `XGetVideoFlags` (0x12F278, the dashboard's widescreen flag through
+`ExQueryNonVolatileSetting`) is read by the renderer init (0x1B6BB8) into `[0x4295E8]`; the size getter 0x1BE720 then
+returns 16:9 instead of 4:3, and the cameras pass h/w as the frustum builder's aspect. The builder (0x1E2480, the same
+code as FlatOut's 0x160520) keeps left/right and scales top/bottom by it, so the game's own 16:9 cuts the picture's
+height (Vert-) [inferred from the code]. A Hor+ row can follow FlatOut's design with the flag left at 4:3.
+
+| FlatOut (ret) | FlatOut 2 (ret) | |
+|---|---|---|
+| race camera 0x8D8E0 (0x8DA43) | 0xE1BF0 (0xE1DC9) | read |
+| main menu 3D 0x8F570 (0x8F635) | 0xE1240 (0xE12F9) | read |
+| menu scene setup 0x6C710 (0x6CC91) | 0xBAB30 (0xBAD7D) | read |
+| menu scene update 0x6B710 (0x6B781) | 0xB7650 (0xB76F5) | inferred |
+| sky dome 0x11E060 (0x120298) | 0x193980 (0x1939C8) | read |
+| direction arrow 0x8D660 (0x8D6D7) | none | read |
+| 2D queue end [0x3ABBD4] | [0x42958C] (count [0x429588], ring of 0x100 quads) | read |
+| opponent names / sun / lens flare 0x50540 / 0x11F240 / 0x11F730 | 0x7EA80 / 0x1924F0 / 0x1929E0 | inferred / read / read |
+| particle culler 0x894A0 | not found (0x19A130 a candidate) | open |
