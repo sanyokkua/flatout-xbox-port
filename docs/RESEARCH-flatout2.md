@@ -118,3 +118,21 @@ Outside a race the replay keys by GUI frame, which stays 0 through the intro mov
 watches the movies in full and is slower in wall time, but reaches the same menus. The pause (`games/flatout2/pause.c`)
 presses Start only while the race clock moved within the last 250 ms, so it never unpauses a paused race. Not verified:
 the menu opened during the countdown or the finish.
+
+## Race start fix and Picture (2026-12-17, evening)
+
+**Owner's race 1 did not replay.** The recording and its replay reached the race at the same GUI frame (1570) but had
+2 and 3 vblanks between the frame-average reset and race batch 0: after the reset the race set-up still waits on the
+host (the sound worker's join, loading presents). The lock now restarts the race at the next frame-clock tick after
+the reset (`race_start_due` in hooks.c). Proof: the owner's inputs replayed twice, one with the load made 1.5 s
+slower (`FO2_START_DELAY_MS=1500`): 14,513 race batches identical. Recordings made before this change replay into a
+different race.
+
+**Picture.** The port reports 4:3 to the game (`XGetVideoFlags` hook, as a 4:3 Xbox), and the shared Hor+
+(`engine/src/common/wideview.c`) widens its five seen views and squeezes its 2D to the 4:3 middle. Shots at race
+batches 400 and 1500 (runs fo2hp43 / fo2hp169, and fo2ws_on with the game's own 16:9): Hor+ shows more track at the
+sides at the same height; the game's own 16:9 shows the same width as 4:3 with the top and bottom cut (Vert-), so it
+is not offered. Race at 4:3 vs Hor+ 16:9 (seed 1234, scripted pad): race clock, twister and the 8 cars' positions
+identical over 2,369 batches; the car hashes differ from batch 723 by one word, a heap pointer at car `+0x78` (car
+dumps at batch 1500), which the wider view's allocations move. The game's own widescreen flag on or off does not change
+the race either (fo2ws_on / fo2ws_off: 2,643 batches identical).
