@@ -177,6 +177,23 @@ Race, Retry Race, Sound Options, Exit to Menu) and the race clock stopped at 12.
 the game's pause menu up. Not verified: the menu opened during the countdown or at the finish (no press: clock <= 0 or
 no batches), split screen.
 
+## GPL and licence blockers
+
+What stops this repo from being MIT as a whole, as of 2026-12-17. Nothing here is a legal opinion. The engine was
+copied from the NFS Underground (Xbox) port as it was (owner's decision, 2026-12-16), so it carries that port's
+blockers; every file written for this repo is MIT (`SPDX-License-Identifier: MIT`).
+
+| Item | Where | Licence | State |
+|---|---|---|---|
+| nfsu1-sw (antoxa2584x): lifter fixes and runtime fixes that remain in `engine/xboxrecomp` | `engine/xboxrecomp` | none upstream | **blocker**, used with credit under GPL-3.0-or-later. Fix: the author's grant, or written again; to be done once for all the Xbox ports |
+| nfsu2-ios (myUdav4iik): generic engine changes that remain in `engine/xboxrecomp` | `engine/xboxrecomp` | none upstream | **blocker**, size not measured |
+| xemu's MCPX audio and its type shim | `engine/xboxrecomp/src/apu` | LGPL-2.1-or-later | not a blocker for GPL-3.0-or-later; stays relinkable (the installer links it on the player's Mac) |
+| xboxrecomp (sp00nz) | `engine/xboxrecomp` | MIT | fine |
+| Dear ImGui, Roboto, Capstone, SDL, sdl2-compat | `THIRD_PARTY_NOTICES.md` | MIT, Apache-2.0, BSD-3-Clause, Zlib | fine |
+| flatout2-sw (antoxa2584x, MIT), MANXFlatOut1 (GPL-3.0) | none | | facts only (what to look at); no code taken |
+
+When the two "none upstream" rows are cleared, the repo becomes MIT; xemu's part stays separate.
+
 ## For the kit back-port (open)
 
 - **Cross-volume app swap (installer, from the kit).** `install_steps.sh` moves the old app into `PORT_WORK` and the

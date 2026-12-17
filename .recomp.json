@@ -1,0 +1,35 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "FlatOut",
+  "system": "Xbox",
+  "type": "recomp",
+  "original": {
+    "region": "USA",
+    "serial": "0x454D0009",
+    "sha1": "ffdd2a1b1071758984f7ebf6fd00bb52e9eaea40",
+    "files": [
+      { "name": "default.xbe", "sha1": "3757bfe280ec549482144adc1aee2e5eff005ca6" }
+    ]
+  },
+  "project": "FlatOut for Mac",
+  "status": "in-progress",
+  "targets": [
+    "macOS"
+  ],
+  "toolchain": "Xboxrecomp",
+  "approach": "Static recompilation of the Xbox x86 code to C (xboxrecomp), Metal renderer and Mac host, Xbox step lock for the game's speed. One repo for FlatOut and FlatOut 2",
+  "started": "2026-12-16",
+  "maintainers": [
+    {
+      "name": "sanyokkua",
+      "link": "https://github.com/sanyokkua"
+    }
+  ],
+  "links": [
+    {
+      "label": "xboxrecomp",
+      "url": "https://github.com/sp00nznet/xboxrecomp"
+    }
+  ],
+  "notes": "0.1.0 in progress, not released. macOS 15+ on Apple Silicon, USA disc; built on the player's Mac from their own disc image (the ISO's SHA-1 is of a trimmed xiso dump; the installer checks default.xbe). Boots, movies, menus and Career races at the Xbox's own 30 fps and speed (step lock), saves, settings menu; seeded races replay identically at every tested setting. No owner play test yet. FlatOut 2 is the second stage. GPL-3.0-or-later because of inherited engine parts without an upstream license and xemu's LGPL audio (docs/PORTING-flatout.md)."
+}
