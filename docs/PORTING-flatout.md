@@ -228,3 +228,17 @@ When the two "none upstream" rows are cleared, the repo becomes MIT; xemu's part
   copies; a Stop that ends in SIGKILL during the copy can leave a partial app and roll back the old one. The fix
   belongs in the kit's installer: stage the new app on the app's own volume and swap by rename. Found by a Codex
   review on 2026-12-16; not reachable when the game folder stays on the Mac's own drive (the default).
+
+## Owner play tests (2026-12-17)
+
+| Round | Found | Status |
+|---|---|---|
+| 1 (recordings 12.59 and a phone video with sound) | all sound was noise; no 60 fps row | fixed: heap physical addresses untagged in the APU (`snd1-11`); 60 fps row (section "60 fps") |
+| 2 (15.46) | sound and 60 fps fine; the game's own Options > Audio sliders did not move | fixed: Settings writer seeded (`opt1-8`) |
+| 3 (16.49, a full Career race at 60 fps, volumes, Exit Game) | the loading bar jumps and has a gap at its left end | open, cosmetic. The bar is drawn at `0x7A200`: its fill is `[obj+0x174] / [obj+0x170]`, where `+0x174` grows by a step times 0.001 each frame and stops at `+0x170`. It measures time, not data, and the Mac loads much faster than the Xbox. The gap is not explained yet. |
+
+Lesson (to the kit): a C function that only a script engine calls, registered by pointer (`push func; push name;
+call register`), is invisible to the lifter's call graph. Its failure shows only as an `[ICALL] Failed to resolve`
+line and a menu that silently does nothing. Scan every registration pair after each lift, and grep every play-test log
+for ICALL failures.
+

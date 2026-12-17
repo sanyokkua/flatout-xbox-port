@@ -121,8 +121,11 @@ else running:
 - **60 fps changes the race a little.** The cars drive the same (the game's own 10 ms physics steps), but the game
   draws some random numbers once a picture, so crashes, debris and the other cars' race come out differently than at
   the Xbox's 30. Off by default.
-- **Not played by a person yet**: only scripted runs (menus, Career races, saves, pause).
-- **No release yet.** The DMG builds; the installer was checked without its window only.
+- **The loading bar looks broken.** The game moves it by time towards an estimated total, not by what is loaded; the
+  Mac loads much faster than the Xbox, so the bar jumps and the screen closes before it fills. It shows a gap at its
+  left end too. Cosmetic only.
+- **Owner play tests (2026-12-17):** three rounds with a pad (menus, Career races, settings, 60 fps, sound, Options).
+- **No release yet.** The DMG builds and installs (window and headless).
 - Only the USA FlatOut disc. FlatOut 2 is recognised by the installer but not ported yet.
 
 ## Your files
