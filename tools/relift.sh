@@ -12,7 +12,7 @@ export PYTHON="$ROOT/.venv/bin/python3" RECOMP_GEN_DIR="$ROOT/build/gen/$ID"
 export GAME_XBE="${GAME_XBE:-$ROOT/game/$ID/default.xbe}"
 mkdir -p build
 bash engine/tools/regen.sh "$ID" > "build/regen-$ID.log" 2>&1 || { tail -20 "build/regen-$ID.log"; exit 1; }
-grep -E "Translating|unresolved" "build/regen-$ID.log" || true
+grep -E "Translating|unresolved|flag consumers at joins" "build/regen-$ID.log" || true
 python3 tools/stubcheck.py "$ID" > "build/stubcheck-$ID.log" 2>&1 || { tail -12 "build/stubcheck-$ID.log"; exit 1; }   # a real-code stub is a silent bug
 tail -1 "build/stubcheck-$ID.log"
 cmake --build "build/release/$ID" > "build/build-$ID.log" 2>&1 || { grep -E "error" "build/build-$ID.log" | head; exit 1; }
