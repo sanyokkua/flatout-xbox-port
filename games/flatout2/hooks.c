@@ -95,7 +95,7 @@ const StepLockAddrs game_steplock_addrs = {
     .race_timer_ptr = 0x0035BB94u,
     .mt_state = 0x0032AC8Cu, .mt_index = 0x0032AC84u, .mt_ready = 0x0032AC80u,
     .world_batch = 0x11000u, .world_clock = 0x1107Cu,
-    .car_pos = 0x180u, .car_hash_bytes = 0x4000u,   /* car_pos: FlatOut's, not checked in FlatOut 2 yet */
+    .car_pos = 0x1E0u, .car_hash_bytes = 0x4000u,   /* car_pos: the translation row of the car matrix at +0x1B0 */
 };
 
 /* QueryPerformanceCounter (XAPI, stdcall: one LARGE_INTEGER*, returns TRUE), FlatOut's 0x1B673F. The step lock owns the

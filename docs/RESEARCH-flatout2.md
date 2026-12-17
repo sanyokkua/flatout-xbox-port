@@ -47,3 +47,42 @@ the two 2D quad queue functions (0x13D440 -> 0x1B7400, 0x13D3F0 -> 0x1B73B0), th
 0x185B60) and the timer read (0x1B673F -> 0x238E59). The particle culler (0x894A0) and Lua's `ipairs` (0x18A240, Lua 5.0)
 have no match. So the Hor+ picture and the step lock can likely follow FlatOut's design [inferred]; each is proven again
 for FlatOut 2 before it ships.
+
+## Game clock and step lock (2026-12-17)
+
+**How it keeps time [read].** One game loop (`sub_0006B1A0` on the game object `[0x336598]`, state `+0x458`: 1 the
+frontend, 2 a race) and one frame clock for both: `sub_00065140` reads the 8-frame average (`[0x35BB90]`, tick
+`sub_001DF460`) over the GameClock timer (`[0x35BB94]`, tick `sub_001DF210`, the same timer object as FlatOut's), adds
+the remainder `[0x35C3BC]` and cuts whole 10 ms steps; under half a step it `Sleep(1)`s and returns 0. A frame over
+40 ms is cut to 40. The step size is `(10 << [g+0x960]) >> [g+0x964]` (events 0x3F2-0x3F4: 40 ms slow motion, normal,
+5 ms). The race batch (`sub_0007E6E0`) runs the solver in substeps of at most 10 ms. In the probe run (fo2race4) the
+GameClock, App::Update (0x12E408), a 500 ms poll (0x123F7B) and the sound worker's 20 ms pump (0xF8379) each read the
+timer once a frame at 33.3 ms: the game runs at 30 fps, as FlatOut.
+
+**What differs from FlatOut.** One frame site instead of two (the 60 fps switch reads the game's state instead), a
+fourth QPC call site (the average's reset, 0x1DF3BD), the race's timer on the heap, the twister an object
+(`0x32AC80`: ready byte, index, next pointer, 624 words at +0xC; init `sub_001C2450` as FlatOut's). The race session
+(`sub_000861D0`) seeds it with 0, as FlatOut's.
+
+**Where the race starts.** The game resets the 8-frame average (`sub_001DF380`) as a race begins (SetState 2 at
+0x6C5D0, event 0x3F8 at 0x6C831). That reset keeps the timer's carry and the step remainder, which hold time from the
+menus and the load, and the loading screen draws from the twister. So two runs with the same seed differed from race
+batch 0 (fo2lock1-4: the twister index and the 30/40 ms batch pattern). The port's hook on it, in a race with the lock
+on, restarts the lock's race clock (the timer's last reading and carry), zeroes the remainder and, with `FO2_SEED`,
+seeds the twister again. Codex (2026-12-17) traced the other routes by which host time could reach a race; none showed
+in the runs below: the sound worker's timer reads go through the same lock, FMOD and XMV read the real counter but
+draw nothing from the race's twister, and a raw-TSC seed path (0x1DF360 -> 0x8CD60) exists on some game modes
+(unchecked).
+
+**Proof (seed 1234, scripted pad by race batch, Pinegrove 1, 8 cars).**
+
+| Run | What | Result |
+|---|---|---|
+| fo2lock5 / fo2lock6 | two runs | 3,283 race batches identical, the twister and all 8 cars' 16 KB hashes included |
+| race speed | race clock vs presents | batches 300-3284: 99,600 ms of race clock in 2,985 batches = 33.37 ms a batch at 2 vblanks (33.37 ms): 100 % |
+| fo2lock7 | a third run | identical to fo2lock5 over 3,283 batches |
+| fo2stall | `FO2_STALL=500:400`: the host stops 400 ms after batch 500 | identical to fo2lock5 over 3,283 batches |
+
+The car's position for the step log is the translation row of its matrix (`+0x1E0`; the matrix at `+0x1B0`) [read
+from two car dumps 30 batches apart]. `tools/record_race.sh` records a race a player drives (fresh profile, seed 1234,
+pad 1 as the game reads it) and replays it.
