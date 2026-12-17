@@ -7,6 +7,7 @@ set(GAME_SOURCES
     ${GAME_HOOKS_SRC}
     ${GAME_DIR}/game.c
     ${GAME_DIR}/steplock.c
+    ${GAME_DIR}/pause.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common/boot.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common/diag.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/xdk/xdk_hooks.c
