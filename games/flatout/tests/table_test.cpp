@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 sanyokkua and contributors
+//
+// FlatOut's settings table against the porting kit's rules (docs/settings-overlay.md): every row has its three help
+// parts and real choices, labels and keys are used once, choices rise from left to right with the original first
+// (row_order_problem), and the rows that change the picture default to the Xbox's look. The host functions are stubbed.
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <set>
+#include <string>
+#include <unistd.h>
+
+#include "core/overlay_core.h"
+#include "tests/test.h"
+
+using namespace ov;
+
+extern "C" {
+void nv2a_mtl_post_reload(void) {}
+void xa2_set_master_volume(float) {}
+static std::string g_picture;
+void game_picture_set(const char *screen) { g_picture = screen; }
+volatile int nv2a_mtl_fps_overlay, nv2a_mtl_fps_corner, nv2a_mtl_fps_size;
+volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso;
+}
+
+static bool filled(const char *s) { return s && *s; }
+static const OverlayRow *find(const char *label) {
+  int n = 0;
+  const OverlayRow *rows = overlay_game_rows(&n);
+  for (int i = 0; i < n; i++)
+    if (!std::strcmp(rows[i].label, label)) return &rows[i];
+  return nullptr;
+}
+
+int main() {
+  char tmpl[] = "/tmp/fo1_table_test_XXXXXX";
+  if (!mkdtemp(tmpl)) return 2;
+  setenv("HOME", tmpl, 1);
+  core_load();
+  core_init(0);
+
+  int n = 0;
+  const OverlayRow *rows = overlay_game_rows(&n);
+  std::set<std::string> keys, labels;
+  CHECK(n > 0);
+  for (int i = 0; i < n; i++) {
+    const OverlayRow &r = rows[i];
+    CHECK(filled(r.label) && filled(r.what) && filled(r.see) && filled(r.risk));
+    CHECK(labels.insert(r.label).second);
+    CHECK(r.choices && r.n > 0 && r.def >= 0 && r.def < r.n);
+    CHECK(r.tweak == 0);                        // no game-changing tweak yet
+    const char *why = row_order_problem(&r);
+    if (why) std::fprintf(stderr, "order: %s: %s\n", r.label, why);
+    CHECK(why == nullptr);
+    if (r.key) {
+      CHECK(r.values != nullptr);
+      CHECK(keys.insert(r.key).second);
+      for (int c = 0; c < r.n; c++) CHECK(filled(r.values[c]));
+    }
+  }
+  // the Xbox's look by default: 4:3, original gamma, no effects
+  const OverlayRow *pic = find("Picture");
+  CHECK(pic && !std::strcmp(pic->values[pic->def], "4:3"));
+  CHECK(find("Gamma") && find("Gamma")->def == 0);
+  CHECK(find("Effects") && find("Effects")->def == 0);
+  // the Picture row reaches the host live
+  pic->apply(1, 0);
+  CHECK(g_picture == "fit");
+  return TEST_RESULT();
+}

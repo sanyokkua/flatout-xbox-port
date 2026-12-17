@@ -198,6 +198,15 @@ add_test(NAME nv2a_exec COMMAND test_nv2a_exec)
 # The shared engine names no game (tests/shared_neutral.sh).
 add_test(NAME shared_neutral COMMAND sh ${REPO_DIR}/tests/shared_neutral.sh)
 
+# The game's settings table against the kit's rules (games/<id>/tests/table_test.cpp, when the game has one).
+if(GAME AND EXISTS ${GAME_DIR}/tests/table_test.cpp)
+    add_executable(game_table_test ${GAME_DIR}/tests/table_test.cpp ${GAME_OPTIONS_SRC} ${OVERLAY_CORE_SOURCES})
+    target_include_directories(game_table_test PRIVATE ${OVERLAY_DIR} ${GAME_DIR})
+    target_compile_definitions(game_table_test PRIVATE OVERLAY_PREFIX="${GAME_PREFIX}")
+    target_compile_features(game_table_test PRIVATE cxx_std_17)
+    add_test(NAME game_table COMMAND game_table_test)
+endif()
+
 # A game's own pure tests: games/<id>/tests/test_*.c with the game folder on the include path.
 file(GLOB GAME_UNIT_TESTS "${GAME_DIR}/tests/test_*.c")
 foreach(t ${GAME_UNIT_TESTS})
