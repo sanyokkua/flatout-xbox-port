@@ -100,6 +100,7 @@ else running:
 | 1x (the Xbox's 640x480) | 30 fps, p99 33.9 ms, no stutters | 2.8 ms | 0.34 GB | 100.1 % |
 | 4x | 30 fps, p99 33.9 ms, no stutters | 8 ms | 0.4 GB | 100.1 % |
 | 8x | 30 fps, p99 33.9 ms, no stutters | 13 ms | 0.58 GB | 100.1 % |
+| 4x, 16:9, Bloom + AO | 30 fps, p99 34.0 ms, no stutters | 9 ms | 0.45 GB | 100.1 % |
 
 - The races are paced by frames, as on the Xbox: a Mac that cannot draw a frame in time makes the game slower, not just
   the picture. Choose a lower Resolution Scale if the FPS counter shows less than 30.
