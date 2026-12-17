@@ -14,6 +14,7 @@
 #include "common/game_api.h"
 #include "kernel/nv2a_backend.h"
 #include "kernel/xbox_memory_layout.h"
+#include "kernel/video_gamma.h"
 
 extern RECOMP_TLS uint32_t g_seh_ebp;
 int  xbox_gil_suspend(void);
@@ -204,4 +205,19 @@ void xdk_ac97_reset(const XdkAddrs *a)
     POP32(esp, g_ebp);   /* leave */
     g_seh_ebp = g_ebp;   /* the frame bridge follows ebp, as after the original's leave */
     esp += 4;
+}
+
+/* D3D's DAC palette load (thiscall; stdcall argument: the ramp, red[256], green[256], blue[256]). */
+void xdk_d3d_dac_palette(void (*gen)(void))
+{
+    uint32_t p = MEM32(esp + 4);
+    if (p) {
+        uint8_t rgb[768];
+        for (int i = 0; i < 768; i++)
+            rgb[i] = MEM8(p + (uint32_t)i);
+        video_gamma_set(video_gamma_is_identity(rgb) ? NULL : rgb);
+        fprintf(stderr, "[xdk] DAC palette: r %u/%u/%u g %u/%u/%u b %u/%u/%u (in 0/128/255)\n",
+                rgb[0], rgb[128], rgb[255], rgb[256], rgb[384], rgb[511], rgb[512], rgb[640], rgb[767]);
+    }
+    gen();
 }

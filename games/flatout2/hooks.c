@@ -14,6 +14,7 @@ extern void sub_00240240_gen(void);   /* D3D: wait for a fence */
 extern void sub_00242AF0_gen(void);   /* D3D: vblank handler */
 extern void sub_00243060_gen(void);   /* D3D: PGRAPH software-method handler */
 extern void sub_00252E89_gen(void);   /* DirectSound: post a command to the DSP */
+extern void sub_0023DCD0_gen(void);   /* D3D: load the DAC palette */
 
 static const XdkAddrs k_xdk = {
     .d3d_device_ptr = 0x0024C9D8u,
@@ -31,6 +32,7 @@ void sub_00240240(void) { xdk_d3d_fence(&k_xdk, sub_00240240_gen); }
 void sub_00242AF0(void) { xdk_d3d_vblank(sub_00242AF0_gen); }
 void sub_00243060(void) { xdk_d3d_pgraph(sub_00243060_gen); }
 void sub_00252E89(void) { xdk_dsound_dsp_post(sub_00252E89_gen); }
+void sub_0023DCD0(void) { xdk_d3d_dac_palette(sub_0023DCD0_gen); }
 void sub_002596A8(void) { xdk_ac97_reset(&k_xdk); }
 
 /* ---- the game's own -------------------------------------------------------------------------------------------- */
@@ -330,24 +332,4 @@ void sub_001929E0(void)
     wv_hold(1);
     sub_001929E0_gen();
     wv_hold(0);
-}
-
-/* D3DDevice_SetGammaRamp (stdcall Flags, const D3DGAMMARAMP *: red[256], green[256], blue[256]). The game builds its
- * ramp once (0x1BE9B1..0x1BEAC2) and the Xbox applies it at scan-out. Research probe: log what the game asks for. */
-extern void sub_0023B660_gen(void);
-void sub_0023B660(void)
-{
-    uint32_t flags = MEM32(esp + 4), p = MEM32(esp + 8);
-    static int logged;
-    if (logged++ < 4 && p) {
-        fprintf(stderr, "[gamma] SetGammaRamp flags %u:", flags);
-        for (int c = 0; c < 3; c++) {
-            fprintf(stderr, " %c", "rgb"[c]);
-            for (int i = 0; i < 256; i += 16)
-                fprintf(stderr, " %u", MEM8(p + 256u * c + i));
-            fprintf(stderr, " %u", MEM8(p + 256u * c + 255));
-        }
-        fprintf(stderr, "\n");
-    }
-    sub_0023B660_gen();
 }

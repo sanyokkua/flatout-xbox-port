@@ -38,6 +38,8 @@ void sub_0018FD40(void) { xdk_memmove_cdecl(); }
 void sub_001BB5D0(void) { xdk_d3d_fence(&k_xdk, sub_001BB5D0_gen); }
 void sub_001BFEA0(void) { xdk_d3d_vblank(sub_001BFEA0_gen); }
 void sub_001C0410(void) { xdk_d3d_pgraph(sub_001C0410_gen); }
+extern void sub_001BD150_gen(void);   /* D3D: load the DAC palette */
+void sub_001BD150(void) { xdk_d3d_dac_palette(sub_001BD150_gen); }
 void sub_00237712(void) { xdk_dsound_dsp_post(sub_00237712_gen); }
 void sub_0023DECF(void) { xdk_ac97_reset(&k_xdk); }
 

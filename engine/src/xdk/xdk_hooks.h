@@ -11,6 +11,7 @@
  *   D3D: PGRAPH software method (thiscall)    xdk_d3d_pgraph(sub_X_gen)
  *   DirectSound: post a command to the DSP    xdk_dsound_dsp_post(sub_X_gen)
  *   AC'97 channel reset (thiscall)            xdk_ac97_reset(&addrs)
+ *   D3D: load the video DAC's palette        xdk_d3d_dac_palette(sub_X_gen)
  */
 #ifndef XDK_HOOKS_H
 #define XDK_HOOKS_H
@@ -33,6 +34,10 @@ void xdk_d3d_vblank(void (*gen)(void));
 void xdk_d3d_pgraph(void (*gen)(void));
 void xdk_dsound_dsp_post(void (*gen)(void));
 void xdk_ac97_reset(const XdkAddrs *a);
+/* D3D's palette load (thiscall, one stdcall argument: red[256], green[256], blue[256]), called by SetGammaRamp at once
+ * or from the vblank handler: it writes the video DAC's palette (PRMDIO 0x6813C8/C9), which the Xbox applies to every
+ * pixel at scan-out. The ramp goes to the renderer (kernel/video_gamma.h), which applies it at present. */
+void xdk_d3d_dac_palette(void (*gen)(void));
 
 /* Step-lock seam (game_api.h's game_steplock_on() decides): called by xdk_d3d_vblank and on each Present. */
 void game_steplock_vblank(void);

@@ -109,7 +109,7 @@ static void apply_keyboard(int choice, int) {
 
 #define ROW_GAMMA \
 {OV_GRAPHICS, "Look", "Gamma", \
-   "Changes how bright the whole picture is.", "Original is the Xbox's look. Modern is brighter. Warm is yellower and darker.", \
+   "Changes how bright the whole picture is.", "Original is the Xbox's look, with the game's own screen curve. Modern is brighter. Warm is yellower and darker.", \
    "Movies and menus change too.", \
    k_gamma, COUNT(k_gamma), 0, 0, 0, "RECOMP_GAMMA", k_gamma_v, apply_gamma, 0, 0, 0, 0, 0},
 
