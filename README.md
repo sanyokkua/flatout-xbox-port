@@ -8,14 +8,16 @@ data.
 
 | Game | State |
 |---|---|
-| FlatOut (Xbox, USA) | boots, plays the intro movies, menus and Career races; races run at the Xbox's speed (step lock) |
+| FlatOut (Xbox, USA) | boots, plays the intro movies, menus and Career races; races run at the Xbox's speed (step lock); saves work; settings menu with pause |
 | FlatOut 2 (Xbox) | not started |
 
 ## Known issues and limits
 
-- **Picture is 4:3 only.** The game has no 16:9 mode of its own; a wider view is planned.
-- **Settings audit in progress**: the rows exist, not all are proven yet ([docs/PORTING-flatout.md](docs/PORTING-flatout.md)).
-- **No DMG yet**; build from source only.
+- **16:9 and Screen are experimental.** FlatOut draws 4:3 only; this port widens the view (Hor+) and keeps the HUD and
+  menus 4:3 in the middle. Particles (dust, sparks) at the wide sides are not drawn: drawing them would change the race.
+- **No 60 fps.** The Xbox's 30 is the only frame rate.
+- **Settings audit in progress** ([docs/settings-audit.md](docs/settings-audit.md)).
+- **No release yet.** The DMG builds; the installer was checked headless only.
 - Only the USA FlatOut disc.
 
 ## How it works

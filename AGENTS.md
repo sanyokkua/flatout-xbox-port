@@ -14,9 +14,11 @@ fix, evidence for every step) and the porting kit (https://github.com/sanyokkua/
 | FlatOut: boot, movies, menus, Career race | work (M-series Mac, macOS 27) |
 | FlatOut: game speed | step lock on by default; seeded races bit-identical at 1x/4x and under a host stall (`docs/PORTING-flatout.md`, "Game clock") |
 | FlatOut: pause from the settings menu | in a running race (the game's own PAUSED menu) |
-| FlatOut: settings rows | engine rows present; audit in progress; Picture 16:9 not done (the game has no 16:9 path; Hor+ needs a projection hook) |
+| FlatOut: saves | profiles and options written and read back |
+| FlatOut: settings rows | 12 rows; 7 replay-proven identical; Picture 16:9 / Screen (Hor+) experimental, replay identical; no Detail Distance or Reflections row (`docs/settings-audit.md`) |
+| FlatOut: 60 fps | research only (`FO1_FPS60`): 78 % speed, race differs |
 | FlatOut 2 | stage 2, not started (installer probe knows it) |
-| Installer | multi-game (schema 2), probe tells FlatOut from FlatOut 2; DMG not built yet |
+| Installer, DMG | multi-game (schema 2); DMG 5.7 MB passes the no-game-code check; headless install/rebuild/remove/stop checked; window install by hand not yet |
 
 ## Layout
 
@@ -32,8 +34,9 @@ fix, evidence for every step) and the porting kit (https://github.com/sanyokkua/
   `RECOMP_GEN_DIR` outside the repo (`LIFT_ONLY=1` after editing `hooks.c`).
 - Build: `cmake -S engine -B <build> -DGAME=<id> && ninja -C <build>`; tests: `ctest` in the build folder; lifter tests:
   `python -m pytest tools/recomp tools/disasm` from `engine/xboxrecomp` (11 known failures, the same as NFSU's tree).
-- Proof runs (FlatOut): `FO1_SEED`, `FO1_PAD_STEPS`, `FO1_STEP_LOG`, `FO1_STALL`, `FO1_PAD_RECORD/REPLAY`
-  (`games/flatout/steplock.c`). Compare step logs with `cut -d'|' -f1`.
+- Proof runs (FlatOut): `FO1_SEED`, `FO1_PAD_STEPS`, `FO1_STEP_LOG`, `FO1_STALL`, `FO1_PAD_RECORD/REPLAY`,
+  `FO1_SHOT_STEPS` + `FO1_SHOT_DIR` (`games/flatout/steplock.c`). Compare step logs before the `|` (the host fields
+  after it differ by design).
 
 ## Working rules
 

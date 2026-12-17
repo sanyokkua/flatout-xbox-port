@@ -8,6 +8,12 @@
 - Step lock on by default: the game's timers follow its own frames at the Xbox's 2 vblanks a frame (30 fps), so races
   run at the Xbox's speed and are bit-identical whatever the Mac's speed or the resolution scale (seeded proof runs).
 - The settings menu pauses a race with the game's own pause menu.
+- Saves work: profiles and options are written and read back (the kernel refused file writes from the game's high
+  heap, so a profile came back "damaged").
+- Picture 16:9 and Screen (experimental, off by default): a wider view, the HUD and menus keep their 4:3 shape; races
+  stay identical to 4:3 (the particle cull keeps the 4:3 view, because it steers the game's random numbers).
+- Settings table test (the kit's order and help rules); settings audit started (`docs/settings-audit.md`).
+- The DMG builds and passes the no-game-code check; headless install, rebuild, remove, stop and wrong-disc checks pass.
 - Runtime and lifter fixes found on the way (all with tests): cpuid, fcmov, NaN compares, lahf after fcomi, flag joins of
   different widths, lock xadd, jump tables with a null slot 0, viewport transform constants, the colour clear value in
   16-bit surfaces, the movie overlay, thread exit codes, setjmp slots, small commits on 16 KB pages, the APU clock gap.
