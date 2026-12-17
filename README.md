@@ -47,18 +47,18 @@ controller is connected (Settings > Controls can make it always or never):
 
 | Key | Xbox controller | In the game |
 |---|---|---|
-| W / S | right / left trigger | accelerate / brake and reverse |
+| W / S | right / left trigger | throttle / brake and reverse |
 | A / D, arrows | left stick, D-pad | steer; menus |
-| Enter, Keypad Enter | A | select in menus |
-| Esc, Backspace | B | back in menus |
-| Space / Left Shift | X / Y | handbrake / nitro |
-| E / Q | Black / White | look back / change camera |
+| Space (also Enter) | A | handbrake; select in menus |
+| Left Shift (also Esc, Backspace) | B | nitro; back in menus |
+| E / Q | Y / X | gear up / gear down |
+| B | Black | look back |
+| R | White | reset car |
+| C, Tab | Back | camera |
 | P, Enter | Start | pause |
-| Tab | Back | reset car |
-| I J K L | right stick | camera |
 
-Keys can be changed in the settings menu (Controls). The labels above are from the settings table; they have not yet
-been checked against the game's own controls screen.
+The functions are the game's own (Options > Controls > Configure Controller, Layout #1). Keys can be changed in the
+settings menu (Controls).
 
 ### The settings menu
 

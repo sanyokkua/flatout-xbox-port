@@ -139,7 +139,7 @@ static const OverlayRow g_rows[] = {
    "None. The game's own volume options still work on top.",
    k_pct, COUNT(k_pct), 10, 0, 0, "RECOMP_VOLUME", k_pct_v, apply_volume, 0, 0, 0, 0, 0},
   {OV_CONTROLS, 0, "Keyboard as Controller",
-   "Lets the keyboard play the game like a controller.", "Arrows or WASD drive, and Enter, Esc and Space act as buttons.",
+   "Lets the keyboard play the game like a controller.", "Arrows or WASD drive; Space is the handbrake, Left Shift the nitro, Enter and Esc select and go back.",
    "Always keeps it on next to a controller, as a second controller.",
    k_kbd, COUNT(k_kbd), 1, 0, 0, "RECOMP_KEYBOARD", k_kbd_v, apply_keyboard, 0, 0, 0, 0, 0},
 };
@@ -150,26 +150,27 @@ static void fo1_paths(OverlayPaths *out) {
 }
 static const OverlayGameInfo g_info = {"FlatOut", "Xbox", OV_PAD_XBOX, fo1_paths, 0};
 
-// Default keys by pad position. The function labels are checked against the game's own controls screen before release.
+// Default keys by pad position. The labels follow the game's own Options > Controls > Configure Controller screen,
+// Layout #1 (the default), read in a run on 2026-12-17; menus use A to select and B to go back.
 static const OverlayControl g_controls[] = {
-  {XB_R, "Accelerate", "W", nullptr},
+  {XB_R, "Throttle", "W", nullptr},
   {XB_L, "Brake, reverse", "S", nullptr},
-  {XB_A, "Select in menus", "Return|Keypad Enter", nullptr},
-  {XB_B, "Back in menus", "Escape|Backspace", nullptr},
-  {XB_X, "Handbrake", "Space", nullptr},
-  {XB_Y, "Nitro", "Left Shift", nullptr},
-  {XB_BLACK, "Look back", "E", nullptr},
-  {XB_WHITE, "Change camera", "Q", nullptr},
+  {XB_A, "Handbrake; select", "Space|Return|Keypad Enter", nullptr},
+  {XB_B, "Nitro; back", "Left Shift|Escape|Backspace", nullptr},
+  {XB_X, "Gear down", "Q", nullptr},
+  {XB_Y, "Gear up", "E", nullptr},
+  {XB_BLACK, "Look back", "B", nullptr},
+  {XB_WHITE, "Reset car", "R", nullptr},
   {XB_START, "Pause", "P|Return|Keypad Enter", nullptr},
-  {XB_BACK, "Reset car", "Tab", nullptr},
+  {XB_BACK, "Camera", "C|Tab", nullptr},
   {XB_UP, "Menus", "Up", nullptr},
   {XB_DOWN, "Menus", "Down", nullptr},
   {XB_LEFT, "Steer; menus", "Left", nullptr},
   {XB_RIGHT, "Steer; menus", "Right", nullptr},
   {XB_LSTICK_X, "Steer; menus", "Right|D", "Left|A"},
   {XB_LSTICK_Y, "Menus", "Up", "Down"},
-  {XB_RSTICK_X, "Camera", "L", "J"},
-  {XB_RSTICK_Y, "Camera", "I", "K"},
+  {XB_RSTICK_X, "Not used (Layout #1)", "L", "J"},
+  {XB_RSTICK_Y, "Not used (Layout #1)", "I", "K"},
 };
 
 static const char *const g_about[] = {

@@ -177,6 +177,13 @@ Race, Retry Race, Sound Options, Exit to Menu) and the race clock stopped at 12.
 the game's pause menu up. Not verified: the menu opened during the countdown or at the finish (no press: clock <= 0 or
 no batches), split screen.
 
+## Controls (2026-12-17)
+
+The game's own Options > Controls > Configure Controller, Layout #1 (the default), read in a run: right trigger
+throttle, left trigger brake, left stick and D-pad steering, A handbrake, B nitro, X gear down, Y gear up, Black look
+back, White reset, Back camera, Start pause; the right stick is not labelled. The settings menu's pad table and the
+default keys follow it (`games/flatout/options.cpp`); the first table had guessed labels from NFSU.
+
 ## GPL and licence blockers
 
 What stops this repo from being MIT as a whole, as of 2026-12-17. Nothing here is a legal opinion. The engine was
