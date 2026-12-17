@@ -12,6 +12,8 @@
   heap, so a profile came back "damaged").
 - Picture 16:9 and Screen (experimental, off by default): a wider view, the HUD and menus keep their 4:3 shape; races
   stay identical to 4:3 (the particle cull keeps the 4:3 view, because it steers the game's random numbers).
+- Sound: music and effects played as noise (the sound chip read the wrong memory for buffers in the game's heap);
+  now clean.
 - Settings table test (the kit's order and help rules); settings audit started (`docs/settings-audit.md`).
 - The DMG builds and passes the no-game-code check; headless install, rebuild, remove, stop and wrong-disc checks pass.
 - Runtime and lifter fixes found on the way (all with tests): cpuid, fcmov, NaN compares, lahf after fcomi, flag joins of
