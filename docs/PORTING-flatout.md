@@ -123,6 +123,17 @@ A at batch 20, throttle, a short steer, throttle; logs compared without the host
 Without `FO1_SEED` the grid differs from run to run (the entrant shuffle uses the twister seeded at boot from the
 clock); that is the original game's behaviour and stays for players.
 
+## Saves (2026-12-17)
+
+**Symptom:** a profile made in one run was reported damaged in the next ("Savegame appears to be damaged and cannot be
+used"). The save folder held only `SaveMeta.xbx` and an empty `saveimage.xbx`.
+**Cause:** the kernel bridge refused `NtWriteFile` from `0x74020A40` ("not mapped guest memory"). FlatOut's heap lives
+in the extended address space above the RAM mirrors (`RECOMP_EXT_VMA`), which the bridge's buffer check did not know.
+**Fix:** the check also accepts committed pages of that space (`guest_vmem_committed`, with a test).
+**Evidence:** run save3 wrote `options.sav` and `player001.sav` (8,192 bytes each) and a 4,096-byte `saveimage.xbx`;
+run save4, started from that HOME, read both and went to the main menu with no damage message. Career progress after
+a finished race was not checked (no scripted race finishes yet).
+
 ## 60 fps (research, 2026-12-17)
 
 The title creates its D3D device with a present interval of two vblanks: `sub_001BDDE0` copies it to `[0x1C9E8C]`
