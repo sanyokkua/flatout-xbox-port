@@ -33,7 +33,7 @@ named), `not proven`. Audit started 2026-12-17 on an Apple M-series Mac, macOS 2
 | Detail research, object cull x4 (`FO1_DETAIL=400`, no row; run vdet4b, after the argument fix) | 3,009 | identical |
 | A 400 ms host stall at batch 500 (not a row) | 3,004 | identical |
 | After the second flag-join lifter fix (relift, 2026-12-17), pad script by game time: Resolution Scale 4x; a 400 ms stall at batch 500 | 3,018; 3,009 | identical to 1x (runs p30_4x, p30_stall) |
-| After seeding the Settings writer `sub_00040530` (relift, 2026-12-17): the 1x race against the one before | 3,009 | race clock, twister and every car's position identical; the car-memory hash differs from batch 110 (a non-physics field, now that Lua's settings writes land; not identified) |
+| After seeding the Settings writer `sub_00040530` (relift, 2026-12-17): the 1x race against the one before | 3,009 | race clock, twister and every car's position identical; that one run's car-memory hash differed from batch 110. Two later runs (after the step lock moved to shared code) are byte-identical to the race from before the seed, hashes included, and to each other (one with a 479 ms host hitch): the one run's difference is not reproduced and not explained |
 | 60 fps (On), pad script by game time (`FO1_PAD_MS=1`) against the same at 30 | 2,869 equal race clocks | **differs** from the start (twister); stated in the row's help |
 
 Resolution Scale 8x was not compared: on the test Mac it runs far below real time, and the route script presses its

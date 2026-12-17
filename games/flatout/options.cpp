@@ -24,7 +24,7 @@ void xa2_set_master_volume(float v);
 void game_picture_set(const char *screen);   // apple/mac_main.c
 extern volatile int nv2a_mtl_fps_overlay, nv2a_mtl_fps_corner, nv2a_mtl_fps_size;
 extern volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso;
-extern volatile int fo1_fps60_want;   // steplock.c: taken over in the menus, so a race keeps the rate it started with
+extern volatile int sl_fps60_want;   // steplock.c: taken over in the menus, so a race keeps the rate it started with
 }
 
 #include "../common/engine_rows.inc"
@@ -35,7 +35,7 @@ static void apply_picture(int choice, int at_start) {   // at start the host has
   if (!at_start) game_picture_set(k_screen_v[choice]);
 }
 
-static void apply_fps60(int choice, int) { fo1_fps60_want = choice; }
+static void apply_fps60(int choice, int) { sl_fps60_want = choice; }
 
 static const OverlayRow g_rows[] = {
   ROW_DISPLAY

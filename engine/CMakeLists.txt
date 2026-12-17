@@ -195,6 +195,11 @@ target_include_directories(test_nv2a_exec PRIVATE ${XBOXRECOMP_DIR}/src)
 target_link_libraries(test_nv2a_exec PRIVATE m)
 add_test(NAME nv2a_exec COMMAND test_nv2a_exec)
 
+# The step lock's pure arithmetic (engine/src/common/steplock_logic.h).
+add_executable(test_steplock_logic tests/test_steplock_logic.c)
+target_include_directories(test_steplock_logic PRIVATE src/common)
+add_test(NAME steplock_logic COMMAND test_steplock_logic)
+
 # The shared engine names no game (tests/shared_neutral.sh).
 add_test(NAME shared_neutral COMMAND sh ${REPO_DIR}/tests/shared_neutral.sh)
 

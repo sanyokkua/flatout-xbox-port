@@ -6,7 +6,7 @@ set(GAME_HOOKS_SRC ${GAME_DIR}/hooks.c)
 set(GAME_SOURCES
     ${GAME_HOOKS_SRC}
     ${GAME_DIR}/game.c
-    ${GAME_DIR}/steplock.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/common/steplock.c
     ${GAME_DIR}/view.c
     ${GAME_DIR}/pause.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common/boot.c

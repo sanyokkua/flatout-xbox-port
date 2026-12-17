@@ -11,7 +11,8 @@
 #include <string.h>
 #include "recomp_funcs.h"
 #include "xdk/xdk_hooks.h"
-#include "steplock.h"
+#include "common/steplock.h"
+#include "pause.h"
 #include "view.h"
 
 /* ---- XDK 5849 library (bodies in engine/src/xdk; addresses found with tools/sigmatch.py from the NFSU2 XBE and
@@ -258,9 +259,26 @@ void sub_00037690(void)
             }
         }
     }
-    fo1_car_seen(ecx);
+    sl_car_seen(ecx);
     sub_00037690_gen();
 }
+
+/* The step lock's addresses (engine/src/common/steplock.c). Timer object sub_0015D970: QPC calls return to 0x15D9CF
+ * (tick), 0x15DA8C (start), 0x15DB26 (reset). The tick's frame callers: the GUI accumulator (0x6A134, returns to
+ * 0x6A13B) and the race loop's stopwatch (sub_000A6850, returns to 0xA6869). D3D's present interval word 0x1C9E8C
+ * (device create sub_001BDDE0; presents 0x1C5B90 / 0x1C5D80). The race timer 0x3AA228. MT19937 (init sub_00144E10):
+ * state 0x3ACF58, index 0x2B3F68, ready 0x3AD91C. World: batch counter +0xF1D0, race clock ms +0xF24C; car position
+ * +0x180. */
+const StepLockAddrs game_steplock_addrs = {
+    .qpc_tick_ret = 0x0015D9CFu, .qpc_start_ret = 0x0015DA8Cu, .qpc_reset_ret = 0x0015DB26u,
+    .gui_site = 0x0006A13Bu, .race_site = 0x000A6869u,
+    .present_word = 0x001C9E8Cu,
+    .race_timer = 0x003AA228u,
+    .mt_state = 0x003ACF58u, .mt_index = 0x002B3F68u, .mt_ready = 0x003AD91Cu,
+    .world_batch = 0xF1D0u, .world_clock = 0xF24Cu,
+    .car_pos = 0x180u, .car_hash_bytes = 0x4000u,
+    .race_batch_hook = fo1_pause_race_batch,
+};
 
 /* QueryPerformanceCounter (XAPI, stdcall: one LARGE_INTEGER*, returns TRUE): a bare rdtsc. The step lock gives the
  * game's timer objects a counter driven by its presents (steplock.c); every other caller reads the real one. */
@@ -270,7 +288,7 @@ void sub_001B673F(void)
     uint64_t v;
     /* in the timer's tick (0x15D9CA) its own caller's return address is 32 bytes up: 8 locals, 4 saved registers,
      * the argument and this call's return */
-    if (fo1_lock_qpc(MEM32(esp), MEM32(esp) == 0x0015D9CFu ? MEM32(esp + 32) : 0, &v)) {
+    if (sl_lock_qpc(MEM32(esp), MEM32(esp) == 0x0015D9CFu ? MEM32(esp + 32) : 0, &v)) {
         uint32_t p = MEM32(esp + 4);
         MEM32(p) = (uint32_t)v;
         MEM32(p + 4) = (uint32_t)(v >> 32);
@@ -287,7 +305,7 @@ void sub_001B673F(void)
 extern void sub_0013AC00_gen(void);
 void sub_0013AC00(void)
 {
-    fo1_world_update(MEM32(esp + 4));
+    sl_world_update(MEM32(esp + 4));
     sub_0013AC00_gen();
 }
 
@@ -297,21 +315,21 @@ void sub_0004FFB0(void)
 {
     uint32_t world = ecx;
     sub_0004FFB0_gen();
-    fo1_race_batch(world);
+    sl_race_batch(world);
 }
 
 /* The race loader (thiscall): FO1_SEED's reseed point. */
 extern void sub_00045320_gen(void);
 void sub_00045320(void)
 {
-    fo1_race_load();
+    sl_race_load();
     sub_00045320_gen();
 }
 
 extern void sub_000561F0_gen(void);
 void sub_000561F0(void)
 {
-    fo1_race_start();
+    sl_race_start();
     sub_000561F0_gen();
 }
 
@@ -321,7 +339,7 @@ void sub_00272799(void)
     uint32_t state = MEM32(esp + 8);
     sub_00272799_gen();
     if (eax == 0) {
-        fo1_pad_state(state);
+        sl_pad_state(state);
         fo1_pause_pad(state);
     }
 }
@@ -330,7 +348,7 @@ void sub_00272799(void)
 extern void sub_001C5D80_gen(void);
 void sub_001C5D80(void)
 {
-    fo1_lock_swap();
+    sl_lock_swap();
     sub_001C5D80_gen();
 }
 

@@ -23,7 +23,7 @@ static std::string g_picture;
 void game_picture_set(const char *screen) { g_picture = screen; }
 volatile int nv2a_mtl_fps_overlay, nv2a_mtl_fps_corner, nv2a_mtl_fps_size;
 volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso;
-volatile int fo1_fps60_want = -1;
+volatile int sl_fps60_want = -1;
 }
 
 static bool filled(const char *s) { return s && *s; }
@@ -72,9 +72,9 @@ int main() {
   const OverlayRow *fps = find("60 fps");
   CHECK(fps && !std::strcmp(fps->key, "FO1_FPS60"));
   fps->apply(1, 0);
-  CHECK(fo1_fps60_want == 1);
+  CHECK(sl_fps60_want == 1);
   fps->apply(0, 0);
-  CHECK(fo1_fps60_want == 0);
+  CHECK(sl_fps60_want == 0);
   // the Picture row reaches the host live
   pic->apply(1, 0);
   CHECK(g_picture == "fit");

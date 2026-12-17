@@ -15,7 +15,7 @@
 #include <stdio.h>
 #include <time.h>
 #include "recomp_funcs.h"
-#include "steplock.h"
+#include "pause.h"
 
 static _Atomic uint32_t s_pause_gen;
 static _Atomic uint64_t s_last_batch_us;
