@@ -21,5 +21,7 @@
  {"start": "0x001107C0", "note": "Lua C function GetUserId (registered at 0x11143F)"},
  {"start": "0x00067860", "note": "immediate-only target (pushed at 0x6E008 as a callback to 0x653A0): clean start, no lifted code"},
  {"start": "0x00085960", "note": "immediate-only target (pushed at 0x795DE to 0x65310): a thunk, mov ecx,[esp+8]; jmp 0x856D0"},
- {"start": "0x001AFC00", "note": "immediate-only target (pushed at 0x1B005A as a callback to 0x19F580): clean start, no lifted code"}
+ {"start": "0x001AFC00", "note": "immediate-only target (pushed at 0x1B005A as a callback to 0x19F580): clean start, no lifted code"},
+ {"start": "0x000861C0", "note": "callback pushed at 0x8664C and 0x86669 (to 0x63E30/0x63E80); a clean start after int3 padding that the lifter folded into sub_00086160; unseeded: ICALL miss then a crash on the way into the first race"},
+ {"start": "0x001A2F10", "note": "callback pushed at 0x1A2FD2; a clean start after int3 padding (after a no-return call), never lifted"}
 ]
