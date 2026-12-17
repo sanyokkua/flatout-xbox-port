@@ -127,8 +127,25 @@ static uint64_t virtual_tsc(void)
 }
 
 /* D3D's Swap (sub_001C5D80): only marks that the title still presents, for the real-time fallback. */
+static uint32_t s_interval_seen;
+
+/* 60 fps (research, FO1_FPS60=1): the title creates its device with D3DPRESENT_INTERVAL_TWO (sub_001BDDE0 copies the
+ * presentation interval to [0x1C9E8C], which Swap reads at every present). Asking for one vblank instead doubles the
+ * game loop's frames; the physics keeps its 10 ms solver steps. */
+volatile int fo1_fps60 = -1;
+
 void fo1_lock_swap(void)
 {
+    if (fo1_fps60 < 0) {
+        const char *e = getenv("FO1_FPS60");
+        fo1_fps60 = e && *e == '1';
+    }
+    if (MEM32(0x001C9E8Cu) == 2u)
+        s_interval_seen = 2u;                   /* the title's own interval */
+    if (fo1_fps60 && s_interval_seen == 2u)
+        MEM32(0x001C9E8Cu) = 1u;
+    else if (!fo1_fps60 && s_interval_seen == 2u)
+        MEM32(0x001C9E8Cu) = 2u;                /* the tweak turned off again */
     if (fo1_lock_on())
         atomic_store(&s_last_present_us, now_us());
 }
@@ -232,6 +249,8 @@ void fo1_world_update(uint32_t dt_bits)
     s_frame++;
 }
 
+void nv2a_mtl_shot(const char *stem);
+
 void fo1_race_batch(uint32_t world)
 {
     static FILE *log;
@@ -258,6 +277,25 @@ void fo1_race_batch(uint32_t world)
             struct timespec d = { stall_ms / 1000, (stall_ms % 1000) * 1000000L };
             fprintf(stderr, "[lock] stall: %ld ms after race batch %ld\n", stall_ms, stall_at);
             nanosleep(&d, NULL);
+        }
+    }
+    {   /* FO1_SHOT_STEPS=<b1,b2,...> with FO1_SHOT_DIR: a picture of the frame drawn after each listed race batch
+         * (<dir>/b<batch>.bmp), so two runs can be compared at the same race step */
+        const char *list = getenv("FO1_SHOT_STEPS"), *dir = getenv("FO1_SHOT_DIR");
+        if (list && dir) {
+            const char *p = list;
+            while (*p) {
+                char *end;
+                long b = strtol(p, &end, 10);
+                if (end == p)
+                    break;
+                if (b == s_race_frame) {
+                    char stem[600];
+                    snprintf(stem, sizeof stem, "%s/b%05ld", dir, b);
+                    nv2a_mtl_shot(stem);
+                }
+                p = *end == ',' ? end + 1 : end;
+            }
         }
     }
     {   /* FO1_CAR_DUMP=<batch>:<file>: the first car's 0x5000 bytes after that batch (diagnostic) */
