@@ -156,16 +156,34 @@ in the extended address space above the RAM mirrors (`RECOMP_EXT_VMA`), which th
 run save4, started from that HOME, read both and went to the main menu with no damage message. Career progress after
 a finished race was not checked (no scripted race finishes yet).
 
-## 60 fps (research, 2026-12-17)
+## 60 fps (2026-12-17)
 
 The title creates its D3D device with a present interval of two vblanks: `sub_001BDDE0` copies it to `[0x1C9E8C]`
 (the word is `0x80000002`: a flag bit and the count), and the present function `0x1C5B90` reads it at every present
-(`0x1C5D80`, Swap, is not on FlatOut's path). `FO1_FPS60=1` writes a count of 1 there at the game loop's frame read.
-Result in the seeded race (run v60b, 2x scale): presents at one vblank, but the race clock advanced 26.04 s in 33.33 s
-of wall time (78 % of real speed: the game loop did not reach 60 frames a second, and the lock counts one vblank per
-frame), and the race differed from the first frame (frames no longer line up with the 30 fps run's, and the pad
-script is by frame). Physics are 10 ms solver steps at any frame rate, so 60 fps could keep the simulation, but that is
-not shown. Not a setting; the default stays the Xbox's 30.
+(`0x1C5D80`, Swap, is not on FlatOut's path). The 60 fps switch writes a count of 1 there at the game loop's frame read;
+the step lock then adds one vblank per frame, so the game's timers still see the console's time.
+
+**First try (run v60b, 2x): 78 % speed.** The race clock advanced 26.04 s in 33.33 s of wall time while the host
+presented a steady 60 frames a second. Codex read the race loop: `sub_000561F0` has a quarter-speed mode (`0x56748`,
+`[esi+4] = 1`, delta quartered at `0x567C8`, threshold 40 ms) that a player-controller method (vtable +0x3C, argument
+2) switches on; batches in that mode gained 10 ms of race clock for 40 ms of game time. After the second flag-join fix
+(the lifter read the never-assigned `_flags` at mixed-setter joins in `sub_00111C60` / `sub_00112020`) the mode never
+switches on (a probe at `0x56748` stays silent): the 78 % was that lifter bug, at 60 fps only.
+
+**After the fix.** The race clock moves exactly 1001/60 ms a frame (2,000 batches = 33.37 s), 100.1 % of real time at
+2x. The race is not the 30 fps race: with the pad script by game time (`FO1_PAD_MS=1`, the same input at both rates)
+the twister already differs before the start, because some consumers draw a number once a frame. The AI cars spread
+up to ~300 m apart in a minute; the player's car covers the same ground within about 3 % either way in the first 8 s
+(no steady loss: the physics are the same 10 ms solver steps). So 60 fps is a Tweak, off by default, whose help says
+the race comes out differently. A race keeps the rate it started with: the switch is taken over only at the menus'
+frame read (`0x6A13B`), never at the race loop's (`0xA6869`).
+
+| 60 fps, M1 Pro, seeded race | Frames | Game speed |
+|---|---|---|
+| 1x | 60 fps, p99 17.4 ms, no stutters | 100.1 % |
+| 2x | 60 fps, p99 19.1 ms, no stutters | 100.1 % |
+| 4x | 59.5 fps, p99 24.9 ms | 99.3 % |
+| 8x (with or without Anti-Aliasing, 16x filtering and Bloom) | 58.4 fps, p95 29.1 ms | 96.8 % |
 
 ## Pause (2026-12-17)
 

@@ -38,11 +38,13 @@ static void apply_gamma(int, int at_start) {          // the core has already se
   if (!at_start) nv2a_mtl_post_reload();
 }
 
-static const char *const k_fx[] = {"Off", "Bloom", "Bloom + AO"};
-static const char *const k_fx_v[] = {"off", "bloom", "ssao"};
+// No "Bloom + AO": in NFS Underground 2 the screen-space AO shaded flat road in hard bands (removed there 2026-12-17);
+// the renderer keeps RECOMP_AO for tests only. A saved "ssao" from a test build loads as Off.
+static const char *const k_fx[] = {"Off", "Bloom"};
+static const char *const k_fx_v[] = {"off", "bloom"};
 static void apply_fx(int choice, int at_start) {
   // RECOMP_AO and RECOMP_BLOOM are what the renderer reads. At start a value set by hand wins; on a change always.
-  setenv("RECOMP_AO", choice == 2 ? "1" : "0", !at_start);
+  setenv("RECOMP_AO", "0", !at_start);
   setenv("RECOMP_BLOOM", choice == 0 ? "0" : "0.35", !at_start);
   if (!at_start) nv2a_mtl_post_reload();
 }
@@ -113,9 +115,9 @@ static void apply_keyboard(int choice, int) {
 
 #define ROW_EFFECTS \
 {OV_GRAPHICS, 0, "Effects", \
-   "Adds a glow to bright lights, and optionally soft shadows in corners and under objects.", \
-   "Races look softer and deeper. The 2D menus and movies do not change.", \
-   "Bloom + AO costs the most speed, mostly at big scales.", \
+   "Adds a soft glow around bright lights and the sky.", \
+   "Races look softer and brighter. The 2D menus and movies do not change.", \
+   "Costs a little speed, mostly at big scales.", \
    k_fx, COUNT(k_fx), 0, 0, 0, "RECOMP_EFFECTS", k_fx_v, apply_fx, 0, 0, 0, 0, 0},
 
 #define ROW_VOLUME \

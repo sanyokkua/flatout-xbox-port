@@ -76,14 +76,15 @@ will see and what to watch out for. Every setting changes at once.
 | | Anti-Aliasing | Off, **On** |
 | | Anisotropic Filtering | Off, 2x, 4x, 8x, **16x** |
 | | Gamma | **Original**, Modern (brighter), Warm |
-| | Effects | **Off**, Bloom, Bloom + AO (ambient occlusion) |
+| | Effects | **Off**, Bloom |
 | Sound | Master Volume | 0% to 100%, **100%** |
+| Tweaks | 60 fps | **Off**, On. Changes the race a little: see Known issues |
 | Controls | Keyboard as Controller | Off, **Without a controller**, Always |
 | | Pad diagram, key list, Test controller and keys, Reset keys | |
 | Other | Game files, Saves, Logs; About; Reset all settings; Exit Game | |
 
-No Detail Distance, Reflections or 60 fps rows: on FlatOut they either changed nothing that can be seen or changed the
-race ([docs/settings-audit.md](docs/settings-audit.md)).
+No Detail Distance or Reflections rows: on FlatOut they changed nothing that can be seen
+([docs/settings-audit.md](docs/settings-audit.md)).
 
 ### Saving and quitting
 
@@ -100,10 +101,14 @@ else running:
 | 1x (the Xbox's 640x480) | 30 fps, p99 33.9 ms, no stutters | 2.8 ms | 0.34 GB | 100.1 % |
 | 4x | 30 fps, p99 33.9 ms, no stutters | 8 ms | 0.4 GB | 100.1 % |
 | 8x | 30 fps, p99 33.9 ms, no stutters | 13 ms | 0.58 GB | 100.1 % |
-| 4x, 16:9, Bloom + AO | 30 fps, p99 34.0 ms, no stutters | 9 ms | 0.45 GB | 100.1 % |
+| 4x, 16:9, effects on | 30 fps, p99 34.0 ms, no stutters | 9 ms | 0.45 GB | 100.1 % |
+| 60 fps, 2x | 60 fps, p99 19.1 ms, no stutters | | | 100.1 % |
+| 60 fps, 4x | 59.5 fps, p99 24.9 ms | | | 99.3 % |
+| 60 fps, 8x | 58.4 fps, p95 29.1 ms | | | 96.8 % |
 
 - The races are paced by frames, as on the Xbox: a Mac that cannot draw a frame in time makes the game slower, not just
-  the picture. Choose a lower Resolution Scale if the FPS counter shows less than 30.
+  the picture. Choose a lower Resolution Scale if the FPS counter shows less than 30 (or 60 with the 60 fps tweak; on
+  an M1 Pro 60 fps holds at 2x and nearly at 4x).
 - Each scale gives exactly the same race (checked frame by frame).
 - The game process itself peaks at about 0.25 to 0.29 GB of memory. Install: 2 minutes 8 seconds.
 - Older Macs (M1, M2 without Pro) and external displays were not measured.
@@ -113,7 +118,9 @@ else running:
 - **16:9 and Screen are experimental.** FlatOut draws 4:3 only; this port widens the view (Hor+) and keeps the HUD and
   menus 4:3 in the middle. Particles (dust, sparks) at the wide sides are not drawn: drawing them would change the race.
   Movies stay 4:3. Split screen at 16:9 is not checked yet.
-- **No 60 fps.** The Xbox's 30 is the only frame rate (60 would change the race).
+- **60 fps changes the race a little.** The cars drive the same (the game's own 10 ms physics steps), but the game
+  draws some random numbers once a picture, so crashes, debris and the other cars' race come out differently than at
+  the Xbox's 30. Off by default.
 - **Not played by a person yet**: only scripted runs (menus, Career races, saves, pause).
 - **No release yet.** The DMG builds; the installer was checked without its window only.
 - Only the USA FlatOut disc. FlatOut 2 is recognised by the installer but not ported yet.
