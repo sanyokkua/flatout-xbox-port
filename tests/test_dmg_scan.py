@@ -116,3 +116,20 @@ class Scan(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CodeWindows(unittest.TestCase):
+    """Which 64-byte slices of a disc's code count as the game's own: not padding, not counting tables."""
+
+    def test_counting_tables_are_not_code(self):
+        # FlatOut's WMA decoder section holds 16-bit counting tables (0x64, 0x65, ...) that other binaries hold too
+        words = b"".join((0x64 + i).to_bytes(2, "little") for i in range(32))
+        bytes_up = bytes(range(0x20, 0x60))
+        dwords = b"".join((7 + 3 * i).to_bytes(4, "little") for i in range(16))
+        for table in (words, bytes_up, dwords):
+            self.assertEqual(scan.code_windows(table + b"\0" * 8), [], table[:8].hex())
+
+    def test_real_code_is_kept(self):
+        code = bytes.fromhex("558bec83ec18535657894dfc8b45088b4d0c8955f48b5510c745f800000000eb098b45f883c001"
+                             "8945f88b4df83b4d147d2a8b55088b45f88d0c828b55fc8b02")
+        self.assertEqual(len(scan.code_windows(code + b"\0" * 8)), 1)

@@ -93,9 +93,20 @@ def code_of(xbe):
     return code
 
 
+def counting_table(w):
+    """True for a window that is one arithmetic run of bytes, 16-bit or 32-bit words (0x64, 0x65, ...): a table that
+    any binary may hold too (FlatOut's WMA decoder and capstone share three), not the game's own code."""
+    for size in (1, 2, 4):
+        vals = [int.from_bytes(w[i:i + size], "little") for i in range(0, len(w) - size + 1, size)]
+        steps = {(b - a) % (1 << (8 * size)) for a, b in zip(vals, vals[1:])}
+        if len(steps) == 1:
+            return True
+    return False
+
+
 def code_windows(code):
     wins = [code[i:i + WINDOW] for i in range(0, len(code) - WINDOW, STRIDE)]
-    return [w for w in wins if len(set(w)) >= MIN_DISTINCT]
+    return [w for w in wins if len(set(w)) >= MIN_DISTINCT and not counting_table(w)]
 
 
 def check_names(files, discs):
