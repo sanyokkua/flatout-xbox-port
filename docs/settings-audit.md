@@ -42,8 +42,8 @@ menu buttons by wall time, so the run never reached the race. The step lock does
 | Row (key) | Choices, default | Code | Proof | Status |
 |---|---|---|---|---|
 | Display mode (`RECOMP_FULLSCREEN`) | Window, **Full Screen** | host (`mac_main.c`) | window switch seen in runs | partly: not audited with shots |
-| Resolution Scale (`FO1_SCALE`) | 1x ... 8x, **2x** | renderer (`nv2a_vk_scale_pct`) | replay identical at 4x | partly: cost table pending (bench) |
-| Picture (`RECOMP_SCREEN`) | **4:3**, 16:9, Screen | Hor+ in `view.c` (frustum `0x160520`, particle cull `0x894A0` kept 4:3, 2D queue `0x13D440` / `0x13D3F0`) | replay identical at 16:9; shots (section 4) | partly: Screen, split screen and menus not audited; experimental |
+| Resolution Scale (`FO1_SCALE`) | 1x ... 8x, **2x** | renderer (`nv2a_vk_scale_pct`) | replay identical at 4x; bench at 1x, 4x, 8x: 30 fps, p99 33.9 ms, 100.1 % speed (README, Performance) | done |
+| Picture (`RECOMP_SCREEN`) | **4:3**, 16:9, Screen | Hor+ in `view.c` (frustum `0x160520`, particle cull `0x894A0` kept 4:3, 2D queue `0x13D440` / `0x13D3F0`) | replay identical at 16:9; shots of race, menus and a movie (section 4) | partly: Screen and split screen not audited; experimental |
 | Show FPS (`RECOMP_FPS_COUNTER`), corner, size | **Off**, On | renderer overlay | replay identical | partly: shots pending |
 | Anti-Aliasing (`FO1_FXAA`) | Off, **On** | renderer | replay identical | partly: shots pending |
 | Anisotropic Filtering (`FO1_ANISO`) | Off ... **16x** | renderer | replay identical | partly: shots pending |
@@ -70,7 +70,11 @@ and sun flares, projected with the wide camera, are not squeezed.
   stream, which the AI and damage also use. With the wider view the twister was 3 numbers apart at race batch 311 and
   car positions differed from batch 330. Now the particle culler gets the stock 4:3 bounds for its call: the race is
   identical to 4:3 over 3,018 batches. What this costs: emitters seen only at the wide sides draw no particles.
-- Shots at batches 150 and 1,200 (16:9): the grid and the track wider at the sides, cars round, the HUD at its 4:3
-  place and shape. Not audited yet: Screen on a display narrower than 16:9, the menus' 2D backgrounds, split screen,
-  names and flares at the sides.
+- Shots at batches 150, 600 and 1,200 (16:9): the grid and the track wider at the sides, cars round, the HUD at its 4:3
+  place and shape.
+- Menus at 16:9 (run wmenu, 2026-12-17): the 3D scene behind the menus is wider, the menu boxes, text and tabs keep their
+  4:3 shape in the middle, the full-width bars at the top and bottom stay full width.
+- Movies at 16:9 (run wmov): the game presents no frames while a movie plays, so the movie is drawn in a 4:3 area with
+  bars at the sides (86 % of the width on a 16:10 display), never stretched.
+- Not audited yet: Screen on a display narrower than 16:9, split screen, names and flares at the sides.
 

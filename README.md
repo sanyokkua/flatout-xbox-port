@@ -112,7 +112,7 @@ else running:
 
 - **16:9 and Screen are experimental.** FlatOut draws 4:3 only; this port widens the view (Hor+) and keeps the HUD and
   menus 4:3 in the middle. Particles (dust, sparks) at the wide sides are not drawn: drawing them would change the race.
-  Menus, split screen and the movies at 16:9 are not checked yet.
+  Movies stay 4:3. Split screen at 16:9 is not checked yet.
 - **No 60 fps.** The Xbox's 30 is the only frame rate (60 would change the race).
 - **Not played by a person yet**: only scripted runs (menus, Career races, saves, pause).
 - **No release yet.** The DMG builds; the installer was checked without its window only.
