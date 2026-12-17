@@ -71,10 +71,35 @@ guest stack after n seconds (`engine/xboxrecomp/tools/stackwalk.py` turns it int
 | boot32-35 | no crash for 115 s | XNET: a crash in the DHCP timer path (write to 0xFFFFFFFC) once 0x1FDA18 (an XNET method reached only by pointer) was seeded | two causes (Codex second opinion): `PhyGetLinkState` reported a cable, so XNET ran DHCP over a NIC that is plain memory; it now reports no link, as a console without a cable. And XNET's IP checksum jumps through a table whose slot 0 is 0 (0x20194C); both table readers stopped at the zero, so the arms were never lifted (`test_jump_table_null_slot`) |
 | boot36-40 | ~30 flips/s in the 3D menu, ~480 draws a frame | every picture exactly 0 | `SET_VIEWPORT_SCALE` (0x0AF0) was ignored and `SET_VIEWPORT_OFFSET` kept only for the fixed-function path; NV2A stores both in transform constants 58/59, which FlatOut's vertex programs read. Every vertex had a zero scale. Fixed in the executor (`test_viewport_ctx_slots`); found with Codex. **Title screen and menus render correctly** |
 | race1-6 | menus driven by pad commands: profile, career, car dealer, Bay Amateur Run; the race loads and runs with AI cars | the race ends ~5-6 s after the start with an empty results table, with or without input | not the car reset (`game.ini` `ResetTimeAir 5.0`; `FO1_PROBE_RESET=1` shows all wheels in contact). The race-over gate's `je` at 0x56D0F joins `test eax,eax` and `test bl,bl`; the lifter refused to merge flag states of different widths and read the never-assigned `_flags` (Codex). Joins of cmp/test snapshots now merge for the width-free conditions (ZF, unsigned and signed order; `test_flag_join`). Also after `comiss`, `jb`/`jbe`/`je`/`jp` now follow the hardware on a NaN (`test_flag_sse_compare`) |
-| race7 | a full race runs: throttle held, 68 mph, the car hits the first corner's barrier and the driver is thrown out (the game's own crash) | teal ground patches (below) | -- |
+| race7 | a full race runs: throttle held, 68 mph, the car hits the first corner's barrier and the driver is thrown out (the game's own crash) | teal ground patches | -- |
+| teal1-5 | | large teal areas on the track's ground (5.7 % of a race frame) | bisected with the draw probe (`RECOMP_MTL_SKIP_FILE`): the ground draws that read the 128x128 R5G6B5 shadow map. The game clears that target to 0xFFFF (no shadow); the executor handed `SET_COLOR_CLEAR_VALUE` to the back end as A8R8G8B8, so it cleared to 0x0000FFFF, cyan. The value is now converted from the surface's format (`nv2a_clear_argb`, `test_clear_value_format`): 0.5 % teal pixels left, the real colours of the scene. Shared runtime: to check in NFSU and NFSU2 |
 
-**Physics step (R3, first evidence).** The car update `sub_00037690` gets `dt = 0.0100` on every call (`FO1_PROBE_RESET=1`): the
-simulation steps at a fixed 100 Hz. How many steps a frame runs and what clock decides it is the next research item.
+## Game clock (R3, R4; 2026-12-17)
+
+**Facts.**
+- Physics runs fixed 10 ms solver steps: the car update `sub_00037690` gets `dt = 0.0100` on every call, and a race at
+  real speed makes 800 car updates a second with 8 cars (`FO1_PROBE_RESET=1`, `[steps]` lines).
+- How many steps a frame runs comes from timer objects (`sub_0015D970`: `QueryPerformanceCounter` = `rdtsc` at the
+  console's 733,333,333 Hz, whole ms kept, the remainder carried; start/reset read it at `0x15DA87`, `0x15DB21`). The
+  race loop (`sub_000561F0`, entered from `0x57490`) batches the elapsed time of timer `0x3AA228` (`0x56660`-`0x567A7`)
+  and `sub_0004FFB0` runs the batch's solver steps (`0x503A5`, solver `sub_001564C0`); `[world+0xF1D0]` counts batches,
+  `[world+0xF24C]` is the race clock in ms (starts at -3000). The GUI has its own accumulator (`0x6A134`: `[0x2CF248]`,
+  spins until 10 ms have gathered, then calls the GUI scheduler `sub_0013AC00`). Found with Codex.
+- Every present asks for 2 vblanks (`FO1_PROBE_FLIP=1`: 8,400 of 8,400 presents in menus and a race), so on the Xbox a
+  frame is 1001/30 ms and the timers see 33 or 34 ms a frame.
+- Random numbers: the game's MT19937 (`sub_00144E10` seeds it, state `0x3ACF58`, index `[0x2B3F68]`) and the CRT `rand`
+  are both seeded with 0 when the race loop starts (`0x56204`, `0x5620A`), so a race is meant to be reproducible from
+  its input. Before that (loading) the twister also shuffles the entrants; the boot seed comes from `time(0)` (`0xCC05C`).
+  The same twister also serves AI, debris, sound pitch, rumble and Lua (`math.random`). Found with Codex; the AI and
+  debris consumers are unverified.
+- Car pose: world matrix at `car+0x150`, position `car+0x180`/`+0x184`/`+0x188` (Codex, from the matrix copies).
+
+**Step lock (research, `FO1_STEPLOCK=1`, off by default; `steplock.c`).** The timer objects' counter reads get a counter
+that moves by the title's flip interval at each present (2 vblanks = 1001/30 ms), as on an Xbox that never misses a
+vblank; every other reader keeps the real counter. A repeat read from the GUI spin with no present between waits one
+vblank (without this the spin ran 2.4 M times per wait and the game ran at half speed); 250 ms without a present follows
+real time (loads). With it: 8,550 presents in a 320 s run (the same as unlocked), timers 33/34 ms a frame, 800 car
+updates a second. Proof tools in the same file: `FO1_STEP_LOG`, `FO1_PAD_STEPS`, `FO1_PAD_RECORD`, `FO1_PAD_REPLAY`.
 
 **Flag fallbacks.** A Codex pass classified all 323 conditions that read the never-assigned `_flags` (2026-12-17):
 293 are data decoded as code (D3DX tables, XONLINE strings, JPEG/PNG payloads, switch tables), 22 are bogus interior
