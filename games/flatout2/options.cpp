@@ -2,8 +2,8 @@
 // Copyright (c) 2026 sanyokkua and contributors
 //
 // options.cpp: FlatOut 2's table for the settings overlay (overlay/overlay_options.h; spec: porting-kit
-// docs/settings-overlay.md). Bring-up: the shared rows only (games/common/engine_rows.inc). Game rows (Picture, a
-// frame-rate tweak) come with their research and are proven in docs/settings-audit-flatout2.md before they ship.
+// docs/settings-overlay.md). Shared rows (games/common/engine_rows.inc) and Picture (Hor+, hooks.c). A frame-rate tweak
+// comes with their research and are proven in docs/settings-audit-flatout2.md before they ship.
 #include <cstdlib>
 
 #include "overlay.h"
@@ -27,9 +27,20 @@ extern volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso;
 
 #include "../common/engine_rows.inc"
 
+static const char *const k_screen[] = {"4:3", "16:9", "Screen"};
+static const char *const k_screen_v[] = {"4:3", "fit", "screen"};
+static void apply_picture(int choice, int at_start) {   // at start the host has set the shape already
+  if (!at_start) game_picture_set(k_screen_v[choice]);
+}
+
 static const OverlayRow g_rows[] = {
   ROW_DISPLAY
   ROW_SCALE("FO2")
+  {OV_GRAPHICS, 0, "Picture",
+   "Chooses the shape of the picture. 4:3 is the Xbox's own; 16:9 and Screen show more of the track at the sides.",
+   "16:9 and Screen widen the view (the height stays as on the Xbox); the HUD and menus keep their 4:3 shape in the middle. Screen matches your display, up to 16:9.",
+   "Experimental. Wider views draw more scenery, so they cost a little speed.",
+   k_screen, COUNT(k_screen), 0, 0, 0, "RECOMP_SCREEN", k_screen_v, apply_picture, 0, 0, 0, 0, 0},
   ROW_SHOW_FPS
   ROW_FPS_CORNER
   ROW_FPS_SIZE

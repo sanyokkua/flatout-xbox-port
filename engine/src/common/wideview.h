@@ -1,0 +1,43 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 sanyokkua and contributors
+ *
+ * wideview.h -- Hor+ for titles that draw 4:3 only (Picture 16:9 / Screen). The renderer shows the title's picture at
+ * the picture's shape; the title is asked to draw a wider view into it. Each game gives its addresses (games/<id>/). */
+#ifndef COMMON_WIDEVIEW_H
+#define COMMON_WIDEVIEW_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+    const uint32_t *frustum_rets;   /* return addresses of the frustum builder's calls for views that are seen, 0-ended */
+    uint32_t quad_end;              /* where the 2D queue's end pointer is held (4 vertices of 0x18 bytes, x at +0) */
+    float screen_w;                 /* the 2D screen's width (640) */
+} WideViewAddrs;
+
+extern const WideViewAddrs game_wideview_addrs;   /* games/<id>/ */
+
+/* The factor the 4:3 view is widened by (picture aspect x 3/4; 1 at 4:3). */
+float wv_wide(void);
+
+/* After the frustum builder (left/right at [f], [f+4]) returned to ret: widen a seen view's left/right bounds. */
+void wv_frustum(uint32_t ret, uint32_t frustum);
+
+/* The stock 4:3 bounds of a widened frustum for one call (e.g. a culler whose result reaches the game's state); give the
+ * slot back with wv_rewiden. -1 when the frustum was not widened this frame. */
+int wv_unwiden(uint32_t frustum);
+void wv_rewiden(uint32_t frustum, int slot);
+
+/* World-anchored 2D (names, flares), projected with the wide camera already: no squeeze while on. */
+void wv_hold(int on);
+
+/* After a 2D quad was queued: squeeze it to the 4:3 middle of the wide picture (a full-width quad stays full). */
+void wv_quad(void);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

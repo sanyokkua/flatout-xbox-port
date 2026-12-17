@@ -80,6 +80,7 @@ void sub_000E01D0(void)
 #include <time.h>
 #include "common/steplock.h"
 #include "pause.h"
+#include "common/wideview.h"
 
 static int fo2_in_race(void)
 {
@@ -128,6 +129,9 @@ static void probe_timer(uint32_t ret, uint32_t up, uint64_t v)
     }
 }
 
+static int s_race_start_due;          /* the race start waits for the first race frame (sub_001DF380) */
+static void race_start_due(void);
+
 extern void sub_00238E59_gen(void);
 void sub_00238E59(void)
 {
@@ -135,6 +139,8 @@ void sub_00238E59(void)
     uint32_t ret = MEM32(esp), up32 = MEM32(esp + 32), up = ret == 0x001DF26Fu ? up32 : 0, p = MEM32(esp + 4);
     uint64_t v;
     if (s_probe < 0) { const char *e = getenv("FO2_PROBE_TIMER"); s_probe = e && *e == '1'; }
+    if (s_race_start_due && ret == 0x001DF26Fu && up32 == 0x001DF46Bu)
+        race_start_due();   /* the frame clock's tick */
     if (sl_lock_qpc(ret, up, &v)) {
         MEM32(p) = (uint32_t)v;
         MEM32(p + 4) = (uint32_t)(v >> 32);
@@ -184,21 +190,36 @@ void sub_000861D0(void)
 
 /* The 8-frame average's reset (thiscall on [0x35BB90]; sub_001DF380): zeroes the ring, count, index and sum (+4..+0x30)
  * and reads the GameClock timer's counter, but keeps the timer's carry and the step accumulator's remainder
- * ([0x35C3BC], sub_00065140), which hold time from the menus. The game calls it on event 0x3F8 as a race begins. In a
- * race the lock restarts there: the race start (clock origin, the timer's last reading and carry), the remainder 0,
- * so every race sees the same 30/40 ms batches whatever came before. */
+ * ([0x35C3BC], sub_00065140), which hold time from the menus. The game calls it as a race begins (SetState 2 at 0x6C5D0,
+ * event 0x3F8). After it the race set-up still waits on the host (the sound worker's join at 0xF7F79, loading-screen
+ * presents), so the lock restarts the race at the game's next frame-clock read instead (race_start_due, in the QPC
+ * hook): the race start (clock origin, the timer's last reading and carry), the remainder 0 and, with FO2_SEED, the
+ * twister. The first race frame then sees no time at all and every later one only presented frames, so a race's
+ * 30/40 ms batches do not depend on how long the host took to load it (owner's race 1, 2026-12-17: one vblank more
+ * between the reset and the first batch in the replay than in the recording). */
 extern void sub_001DF380_gen(void);
 void sub_001DF380(void)
 {
     sub_001DF380_gen();
     if (fo2_in_race() && sl_lock_on()) {
-        static int said;
-        sl_race_start();
-        MEM32(0x0035C3BCu) = 0;
-        sl_race_load();   /* FO2_SEED only: the loading screen's draws vary with the host's load time */
-        if (said++ < 4)
-            fprintf(stderr, "[fo2] race begins: frame average reset, lock clock restarted\n");
+        const char *e = getenv("FO2_START_DELAY_MS");   /* proof tool: a slower load after the reset */
+        s_race_start_due = 1;
+        if (e && atoi(e) > 0) {
+            struct timespec d = { atoi(e) / 1000, (atoi(e) % 1000) * 1000000L };
+            nanosleep(&d, NULL);
+        }
     }
+}
+
+static void race_start_due(void)
+{
+    static int said;
+    s_race_start_due = 0;
+    sl_race_start();
+    MEM32(0x0035C3BCu) = 0;
+    sl_race_load();   /* FO2_SEED only: the loading screen's draws vary with the host's load time */
+    if (said++ < 4)
+        fprintf(stderr, "[fo2] race begins: lock clock restarted at the first race frame\n");
 }
 
 /* A car's update (thiscall on the car; FlatOut's sub_00037690): the step log's car list. */
@@ -227,4 +248,78 @@ void sub_002489D0(void)
 {
     sl_lock_swap();
     sub_002489D0_gen();
+}
+
+/* ---- Picture (Hor+; engine/src/common/wideview.c) -------------------------------------------------------------
+ * FlatOut 2 has its own 16:9 mode: XGetVideoFlags (0x12F278) gives the dashboard's widescreen bit to the renderer init
+ * (0x1B6BB8 -> [0x4295E8]), and the cameras then pass 9/16 instead of 3/4 as the frustum's aspect (size getter
+ * 0x1BE720). The port reports 4:3 to the game, as a 4:3 Xbox does (FO2_GAME_WIDE=1 keeps the game's own 16:9, for
+ * comparison), and widens the 4:3 view as in FlatOut: the frustum builder 0x1E2480 (thiscall on the frustum) for the
+ * five seen views, the 2D queue (0x1B7400 rectangles, 0x1B73B0 quads; end pointer [0x42958C]), names and flares not
+ * squeezed (0x7EA80, 0x1924F0, 0x1929E0). Mapped from FlatOut by disassembly (docs/RESEARCH-flatout2.md). */
+static const uint32_t k_frustum_rets[] = {
+    0x000E1DC9u,   /* race camera (0xE1BF0) */
+    0x000E12F9u,   /* main menu 3D (0xE1240) */
+    0x000BAD7Du,   /* menu scene setup (0xBAB30) */
+    0x000B76F5u,   /* menu scene update (0xB7650) */
+    0x001939C8u,   /* sky dome (0x193980) */
+    0
+};
+
+const WideViewAddrs game_wideview_addrs = { k_frustum_rets, 0x0042958Cu, 640.0f };
+
+extern void sub_0012F278_gen(void);
+void sub_0012F278(void)
+{
+    static int keep = -1;
+    if (keep < 0) { const char *e = getenv("FO2_GAME_WIDE"); keep = e && *e == '1'; }
+    sub_0012F278_gen();
+    if (!keep)
+        eax &= ~1u;   /* XC_VIDEO_FLAGS_WIDESCREEN */
+}
+
+extern void sub_001E2480_gen(void);
+void sub_001E2480(void)
+{
+    uint32_t ret = MEM32(esp), f = ecx;
+    sub_001E2480_gen();
+    wv_frustum(ret, f);
+}
+
+extern void sub_001B7400_gen(void);
+void sub_001B7400(void)
+{
+    sub_001B7400_gen();
+    wv_quad();
+}
+
+extern void sub_001B73B0_gen(void);
+void sub_001B73B0(void)
+{
+    sub_001B73B0_gen();
+    wv_quad();
+}
+
+extern void sub_0007EA80_gen(void);
+void sub_0007EA80(void)
+{
+    wv_hold(1);
+    sub_0007EA80_gen();
+    wv_hold(0);
+}
+
+extern void sub_001924F0_gen(void);
+void sub_001924F0(void)
+{
+    wv_hold(1);
+    sub_001924F0_gen();
+    wv_hold(0);
+}
+
+extern void sub_001929E0_gen(void);
+void sub_001929E0(void)
+{
+    wv_hold(1);
+    sub_001929E0_gen();
+    wv_hold(0);
 }

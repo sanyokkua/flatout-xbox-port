@@ -14,6 +14,7 @@
 #include "common/steplock.h"
 #include "pause.h"
 #include "view.h"
+#include "common/wideview.h"
 
 /* ---- XDK 5849 library (bodies in engine/src/xdk; addresses found with tools/sigmatch.py from the NFSU2 XBE and
  * checked by disassembly) ---------------------------------------------------------------------------------------- */
@@ -381,21 +382,21 @@ void sub_00160520(void)
 {
     uint32_t ret = MEM32(esp), f = ecx;
     sub_00160520_gen();
-    fo1_wide_frustum(ret, f);
+    wv_frustum(ret, f);
 }
 
 extern void sub_0013D440_gen(void);
 void sub_0013D440(void)
 {
     sub_0013D440_gen();
-    fo1_wide_quad();
+    wv_quad();
 }
 
 extern void sub_0013D3F0_gen(void);
 void sub_0013D3F0(void)
 {
     sub_0013D3F0_gen();
-    fo1_wide_quad();
+    wv_quad();
 }
 
 /* The particle culler (thiscall, arg 1 the camera; its bounds at camera+0xF0) sees the stock 4:3 view (view.c). */
@@ -403,32 +404,32 @@ extern void sub_000894A0_gen(void);
 void sub_000894A0(void)
 {
     uint32_t f = MEM32(esp + 4) + 0xF0u;
-    int slot = fo1_wide_unwiden(f);
+    int slot = wv_unwiden(f);
     sub_000894A0_gen();
-    fo1_wide_rewiden(f, slot);
+    wv_rewiden(f, slot);
 }
 
 /* World-anchored 2D, projected with the wide camera already: not squeezed. */
 extern void sub_00050540_gen(void);
 void sub_00050540(void)
 {
-    fo1_wide_hold(1);
+    wv_hold(1);
     sub_00050540_gen();
-    fo1_wide_hold(0);
+    wv_hold(0);
 }
 
 extern void sub_0011F240_gen(void);
 void sub_0011F240(void)
 {
-    fo1_wide_hold(1);
+    wv_hold(1);
     sub_0011F240_gen();
-    fo1_wide_hold(0);
+    wv_hold(0);
 }
 
 extern void sub_0011F730_gen(void);
 void sub_0011F730(void)
 {
-    fo1_wide_hold(1);
+    wv_hold(1);
     sub_0011F730_gen();
-    fo1_wide_hold(0);
+    wv_hold(0);
 }
