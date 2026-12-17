@@ -122,7 +122,12 @@ static void load_options(void)
     const char *e;
     Opt.log_creates = getenv("RECOMP_GL_TRACE") != NULL;
     Opt.trace_budget = (int)env_num("RECOMP_MTL_TRACE", 0);
-    Opt.overlay_shot = getenv("RECOMP_OVERLAY_SHOT") != NULL;
+    /* the overlay's shot (<PREFIX>_OVERLAY_SHOT) needs a drawable that is not framebufferOnly */
+    Opt.overlay_shot = getenv("RECOMP_OVERLAY_SHOT") != NULL
+#ifdef OVERLAY_PREFIX
+                       || getenv(OVERLAY_PREFIX "_OVERLAY_SHOT") != NULL
+#endif
+        ;
     Opt.invariant = env_flag("RECOMP_MTL_INVARIANT", 1);
     Opt.want_bc = env_flag("RECOMP_GL_DXT", 1);
     Opt.tex_budget = (size_t)env_num("RECOMP_GL_TEX_MB", 256) << 20;
