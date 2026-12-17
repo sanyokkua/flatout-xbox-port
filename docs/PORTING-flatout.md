@@ -123,6 +123,27 @@ A at batch 20, throttle, a short steer, throttle; logs compared without the host
 Without `FO1_SEED` the grid differs from run to run (the entrant shuffle uses the twister seeded at boot from the
 clock); that is the original game's behaviour and stays for players.
 
+## DMG and installer (2026-12-17)
+
+- `tools/build_release.sh flatout`: stub check 88 stubs, 0 real code. `tools/make_dmg.sh` with the FlatOut disc:
+  `FlatOut-0.1.0.dmg`, 5.7 MB; `dmg_no_game_code` PASS (326 files, 32 disc files, 2,281 code windows) after one fix: three
+  16-bit counting tables in the XBE's WMA decoder section also sit in capstone's library, so windows that are one
+  arithmetic run are no longer counted as code (tested). `dmg_selftest` PASS.
+- Headless, from the mounted DMG, throwaway HOME and app folder, FlatOut ISO:
+
+| Check | Result |
+|---|---|
+| install with `FLATOUT_GAME=flatout` | done in 2 min 8 s; the app boots and plays the intro movie |
+| install without a game id | done (the probe picks FlatOut) |
+| rebuild | done |
+| remove | app and game data gone; `saves` and `player` kept |
+| stop after `translate` | stopped; app and game data rolled back; saves, settings and logs stay |
+| remove with `FLATOUT_DELETE_SAVES=1` | app, game data and saves gone; logs stay (kit rule) |
+| `FLATOUT_GAME=flatout2` with the FlatOut disc | refused: the disc is FlatOut |
+| the FlatOut 2 disc | refused: recognised, port not finished |
+
+Not done yet: the install in the window by hand, two games side by side (stage 2).
+
 ## Saves (2026-12-17)
 
 **Symptom:** a profile made in one run was reported damaged in the next ("Savegame appears to be damaged and cannot be
