@@ -32,6 +32,7 @@ named), `not proven`. Audit started 2026-12-17 on an Apple M-series Mac, macOS 2
 | Picture 16:9, particle cull kept 4:3 (shipped; again with exact stock bounds, run vwide3) | 3,018 / 3,009 | identical |
 | Detail research, object cull x4 (`FO1_DETAIL=400`, no row; run vdet4b, after the argument fix) | 3,009 | identical |
 | A 400 ms host stall at batch 500 (not a row) | 3,004 | identical |
+| After the second flag-join lifter fix (relift, 2026-12-17), pad script by game time: Resolution Scale 4x; a 400 ms stall at batch 500 | 3,018; 3,009 | identical to 1x (runs p30_4x, p30_stall) |
 | 60 fps (On), pad script by game time (`FO1_PAD_MS=1`) against the same at 30 | 2,869 equal race clocks | **differs** from the start (twister); stated in the row's help |
 
 Resolution Scale 8x was not compared: on the test Mac it runs far below real time, and the route script presses its
