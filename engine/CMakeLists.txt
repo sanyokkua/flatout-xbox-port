@@ -197,3 +197,12 @@ add_test(NAME nv2a_exec COMMAND test_nv2a_exec)
 
 # The shared engine names no game (tests/shared_neutral.sh).
 add_test(NAME shared_neutral COMMAND sh ${REPO_DIR}/tests/shared_neutral.sh)
+
+# A game's own pure tests: games/<id>/tests/test_*.c with the game folder on the include path.
+file(GLOB GAME_UNIT_TESTS "${GAME_DIR}/tests/test_*.c")
+foreach(t ${GAME_UNIT_TESTS})
+    get_filename_component(n ${t} NAME_WE)
+    add_executable(${n} ${t})
+    target_include_directories(${n} PRIVATE ${GAME_DIR})
+    add_test(NAME ${n} COMMAND ${n})
+endforeach()
