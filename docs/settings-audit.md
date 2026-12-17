@@ -1,0 +1,75 @@
+# Settings audit (FlatOut, Xbox, Mac port)
+
+One line per row of the settings menu (`games/flatout/options.cpp`; the kit's core adds the Controls and Other pages).
+The rule: a setting may only make the game better, never worse; what cannot be proven is off by default and marked
+experimental; the original stays; choices rise from left to right, the original or off first (checked for every row
+by `game_table_test`, which uses the kit's `row_order_problem`). Status words: `proven`, `partly` (what is missing is
+named), `not proven`. Audit started 2026-12-17 on an Apple M-series Mac, macOS 27; work in progress.
+
+## 1. Method
+
+- **Throwaway HOME** for every run; the game files are a copy of the disc in scratch.
+- **The seeded race route** (`docs/PORTING-flatout.md`, "Game clock"): Career, Bay Amateur Run, step lock on (the
+  default), `FO1_SEED=1234`, the same pad script by race batch (A at batch 20, throttle, a short steer, throttle). Each
+  run writes a step log (`FO1_STEP_LOG`): the race clock, the twister index and state hash, and each car's position.
+- **Replay proof:** a run with one row changed is compared with the 1x default run line by line (positions, race
+  clock, twister). Identical over the whole run means the row does not change the race.
+- **Pictures at fixed race steps** (`FO1_SHOT_STEPS=150,600,1200,2000`, `FO1_SHOT_DIR`): the frame drawn after that
+  race batch, so two settings can be compared at the same moment of the same race.
+
+## 2. Replay results
+
+| Row changed (value) | Compared race batches | Result |
+|---|---|---|
+| Resolution Scale (4x) | 3,019 | identical (run lockD) |
+| Anti-Aliasing (On) | 3,028 | identical |
+| Anisotropic Filtering (16x) | 3,018 | identical |
+| Effects (Bloom + AO) | 3,018 | identical |
+| Gamma (Warm) | 3,009 | identical |
+| Master Volume (0 %) | 3,018 | identical |
+| Show FPS (On) | 3,018 | identical |
+| Picture 16:9, first version (every view widened) | 3,009 | **differs**: the twister 3 numbers apart at batch 311, positions from batch 330 |
+| Picture 16:9, particle cull kept 4:3 (shipped) | 3,018 | identical |
+| Detail research, object cull x4 (`FO1_DETAIL=400`, no row) | 3,009 | identical |
+| A 400 ms host stall at batch 500 (not a row) | 3,004 | identical |
+
+Resolution Scale 8x was not compared: on the test Mac it runs far below real time, and the route script presses its
+menu buttons by wall time, so the run never reached the race. The step lock does not depend on the scale (1x against
+4x above).
+
+## 3. The rows
+
+| Row (key) | Choices, default | Code | Proof | Status |
+|---|---|---|---|---|
+| Display mode (`RECOMP_FULLSCREEN`) | Window, **Full Screen** | host (`mac_main.c`) | window switch seen in runs | partly: not audited with shots |
+| Resolution Scale (`FO1_SCALE`) | 1x ... 8x, **2x** | renderer (`nv2a_vk_scale_pct`) | replay identical at 4x | partly: cost table pending (bench) |
+| Picture (`RECOMP_SCREEN`) | **4:3**, 16:9, Screen | Hor+ in `view.c` (frustum `0x160520`, particle cull `0x894A0` kept 4:3, 2D queue `0x13D440` / `0x13D3F0`) | replay identical at 16:9; shots (section 4) | partly: Screen, split screen and menus not audited; experimental |
+| Show FPS (`RECOMP_FPS_COUNTER`), corner, size | **Off**, On | renderer overlay | replay identical | partly: shots pending |
+| Anti-Aliasing (`FO1_FXAA`) | Off, **On** | renderer | replay identical | partly: shots pending |
+| Anisotropic Filtering (`FO1_ANISO`) | Off ... **16x** | renderer | replay identical | partly: shots pending |
+| Gamma (`RECOMP_GAMMA`) | **Original**, Modern, Warm | post pass | replay identical | partly: shots pending |
+| Effects (`RECOMP_EFFECTS`) | **Off**, Bloom, Bloom + AO | post pass | replay identical | partly: shots pending |
+| Master Volume (`RECOMP_VOLUME`) | 0 ... **100 %** | APU output | replay identical | partly: listening test pending |
+| Keyboard as Controller (`RECOMP_KEYBOARD`) | Off, **Without a controller**, Always | kit input | used in every route run (injected pad) | partly |
+
+Rows the game does not get: **Detail Distance** (scaling the game's object cull, `0x119B00` / `0x119820`, by 4
+changed no pixel at race batches 600, 1,200 and 2,000: on this track the far plane and fog decide what is seen; the
+hook stays as a research switch),  **Reflections** (the cars reflect a cube map authored for each track and loaded with it;
+the game never renders one, so there is nothing to refresh), **Square Pixels** (not ported yet).
+
+## 4. Picture (Hor+)
+
+FlatOut draws 4:3 only. 16:9 and Screen ask it for a wider view into the same picture: the frustum of the six seen views
+(race camera, menu scenes, sky dome, direction arrow) is widened after `0x160520`, the height stays; HUD, menus and text
+are squeezed to their 4:3 shape in the middle at the two 2D queue functions; full-width fades stay full; opponent names
+and sun flares, projected with the wide camera, are not squeezed.
+
+- **The first version changed the race.** The particle culler (`0x894A0`) picks the emitters to update from the camera's
+  view, and the per-emitter budget decides whether debris, sparks, dirt and exhaust draw from the game's one random
+  stream, which the AI and damage also use. With the wider view the twister was 3 numbers apart at race batch 311 and
+  car positions differed from batch 330. Now the particle culler gets the stock 4:3 bounds for its call: the race is
+  identical to 4:3 over 3,018 batches. What this costs: emitters seen only at the wide sides draw no particles.
+- Shots at batches 150 and 1,200 (16:9): the grid and the track wider at the sides, cars round, the HUD at its 4:3
+  place and shape. Not audited yet: Screen on a display narrower than 16:9, the menus' 2D backgrounds, split screen,
+  names and flares at the sides.
+
