@@ -123,6 +123,17 @@ A at batch 20, throttle, a short steer, throttle; logs compared without the host
 Without `FO1_SEED` the grid differs from run to run (the entrant shuffle uses the twister seeded at boot from the
 clock); that is the original game's behaviour and stays for players.
 
+## 60 fps (research, 2026-12-17)
+
+The title creates its D3D device with a present interval of two vblanks: `sub_001BDDE0` copies it to `[0x1C9E8C]`
+(the word is `0x80000002`: a flag bit and the count), and the present function `0x1C5B90` reads it at every present
+(`0x1C5D80`, Swap, is not on FlatOut's path). `FO1_FPS60=1` writes a count of 1 there at the game loop's frame read.
+Result in the seeded race (run v60b, 2x scale): presents at one vblank, but the race clock advanced 26.04 s in 33.33 s
+of wall time (78 % of real speed: the game loop did not reach 60 frames a second, and the lock counts one vblank per
+frame), and the race differed from the first frame (frames no longer line up with the 30 fps run's, and the pad
+script is by frame). Physics are 10 ms solver steps at any frame rate, so 60 fps could keep the simulation, but that is
+not shown. Not a setting; the default stays the Xbox's 30.
+
 ## Pause (2026-12-17)
 
 The settings menu pauses a race with the game's own pause (`pause.c`). The overlay records the request; on the game
