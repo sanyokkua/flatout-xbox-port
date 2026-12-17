@@ -73,11 +73,16 @@ int fo1_lock_on(void)
     return s_mode;
 }
 
-/* 1 (not 30/61): the host keeps its own pacing; this only routes the present interval here. */
+extern volatile int fo1_fps60;   /* below: -1 not read yet, 0 off, 1 on */
+
+/* The locked rate (game_api.h): 30, or 61 with the 60 fps research switch; the host's frame report measures stutters
+ * against it. The present interval goes through game_steplock_flip either way. */
 int game_steplock_on(void)
 {
     init();
-    return (s_mode || s_probe) ? 1 : 0;
+    if (!s_mode && !s_probe)
+        return 0;
+    return fo1_fps60 == 1 ? 61 : 30;
 }
 
 void game_steplock_vblank(void) {}
