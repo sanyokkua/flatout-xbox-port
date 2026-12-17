@@ -7,6 +7,7 @@
 #define RECOMP_GENERATED_CODE 1   /* the register names (eax, esp, ...) */
 #include "recomp_funcs.h"
 #include "xdk/xdk_hooks.h"
+#include <stdio.h>
 
 /* ---- XDK 5849 library (bodies in engine/src/xdk) -------------------------------------------------------------- */
 extern void sub_00240240_gen(void);   /* D3D: wait for a fence */
@@ -37,3 +38,31 @@ void sub_002596A8(void) { xdk_ac97_reset(&k_xdk); }
 /* The C runtime's SSE memcpy (cdecl dst, src, n; returns dst): aligns with a computed `jmp ecx` (0x1C83BF) into its
  * own movsb run, as FlatOut's 0x1486A0 does. */
 void sub_001C8380(void) { xdk_memmove_cdecl(); }
+
+/* Guest addresses the game's own C code answers for indirect calls (none yet). */
+recomp_func_t recomp_lookup_manual(uint32_t va)
+{
+    (void)va;
+    return (recomp_func_t)0;
+}
+
+/* The movie stream's "primed" test (thiscall on the reader; vtable slot 2). The reader keeps a ring of 6 async reads:
+ * slot i's state at this+0x148+12i (0 free, 1 reading, 2 full), the slot being filled at this+0x13C. The original
+ * advances the ring (0xDFFC0) and answers "index == 5", which the loader at 0xE0280 polls with Sleep(1). Here reads
+ * finish at once and the XMV thread advances the same ring between two polls, so the index passes 5 and comes back to
+ * a full slot 0: the test never holds and the loader waits forever (FlatOut 2's first movie). A ring whose current
+ * slot is full is primed as well, and the answer is the original's otherwise. */
+extern void sub_000E01D0_gen(void);
+void sub_000E01D0(void)
+{
+    uint32_t self = ecx;
+    sub_000E01D0_gen();
+    if (eax == 0) {
+        uint32_t idx = MEM32(self + 0x13C);
+        if (idx < 6 && MEM32(self + 0x148 + 12 * idx) == 2) {
+            static int s_logged;
+            if (!s_logged) { s_logged = 1; fprintf(stderr, "[fo2] movie ring full at slot %u: primed\n", idx); }
+            eax = 1;
+        }
+    }
+}
