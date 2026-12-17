@@ -15,6 +15,7 @@ ID="$1"; OUT="$2"; BIN="${3:-$ROOT/build/release/$ID/${ID}_recomp}"
 PREFIX="$(/usr/bin/python3 -IB -c 'import json,sys; print(json.load(open(sys.argv[1]))["prefix"])' "$ROOT/games/$ID/game.json")"
 GAME="${GAME_DIR:-$ROOT/game/$ID}"
 [ -f "$GAME/default.xbe" ] || { echo "no game files in $GAME (set GAME_DIR)"; exit 2; }
+GAME="$(cd "$GAME" && pwd)"
 [ -x "$BIN" ] || { echo "no build at $BIN"; exit 2; }
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 if [ $MODE = record ]; then
@@ -28,4 +29,8 @@ H="$(mktemp -d "$OUT/home.XXXXXX")"
 cd "$OUT"
 env HOME="$H" RECOMP_GAME_DIR="$GAME" "${PREFIX}_SEED=1234" "${PREFIX}_STEP_LOG=$STEPS" "${PAD[@]}" "$BIN" > "$LOG" 2>&1 || true
 rm -rf "$H"
-echo "done: $OUT"
+if [ -s "$STEPS" ]; then
+    echo "done: $OUT ($(wc -l < "$STEPS" | tr -d ' ') race steps)"
+else
+    echo "no race was recorded; the end of $LOG:"; tail -5 "$LOG"; exit 1
+fi
