@@ -126,26 +126,39 @@ static uint64_t virtual_tsc(void)
     return s_base_tsc + fo1_vblank_tsc(atomic_load(&s_vblanks) - s_v0);
 }
 
-/* D3D's Swap (sub_001C5D80): only marks that the title still presents, for the real-time fallback. */
 static uint32_t s_interval_seen;
 
 /* 60 fps (research, FO1_FPS60=1): the title creates its device with D3DPRESENT_INTERVAL_TWO (sub_001BDDE0 copies the
- * presentation interval to [0x1C9E8C], which Swap reads at every present). Asking for one vblank instead doubles the
- * game loop's frames; the physics keeps its 10 ms solver steps. */
+ * presentation interval to [0x1C9E8C], which the present functions 0x1C5B90 / 0x1C5D80 read at every present). Asking
+ * for one vblank instead doubles the game loop's frames; the physics keeps its 10 ms solver steps. Applied at the game
+ * loop's own frame read, on the game thread. */
 volatile int fo1_fps60 = -1;
 
-void fo1_lock_swap(void)
+static void fps60_apply(void)
 {
+    uint32_t w = MEM32(0x001C9E8Cu);            /* 0x80000002 in FlatOut: a flag bit and the vblank count */
     if (fo1_fps60 < 0) {
         const char *e = getenv("FO1_FPS60");
         fo1_fps60 = e && *e == '1';
     }
-    if (MEM32(0x001C9E8Cu) == 2u)
-        s_interval_seen = 2u;                   /* the title's own interval */
-    if (fo1_fps60 && s_interval_seen == 2u)
-        MEM32(0x001C9E8Cu) = 1u;
-    else if (!fo1_fps60 && s_interval_seen == 2u)
-        MEM32(0x001C9E8Cu) = 2u;                /* the tweak turned off again */
+    if ((w & 0x7u) == 2u)
+        s_interval_seen = w;                    /* the title's own interval word */
+    if (!s_interval_seen)
+        return;
+    if (fo1_fps60 && w != ((s_interval_seen & ~0x7u) | 1u)) {
+        static int said;
+        if (!said++)
+            fprintf(stderr, "[lock] 60 fps: present interval 1 instead of the title's 2\n");
+        MEM32(0x001C9E8Cu) = (s_interval_seen & ~0x7u) | 1u;
+    } else if (!fo1_fps60 && w != s_interval_seen) {
+        MEM32(0x001C9E8Cu) = s_interval_seen;   /* the tweak turned off again */
+    }
+}
+
+/* D3D's Swap (sub_001C5D80). Not reached by FlatOut's presents (they go through 0x1C5B90); kept for titles' other
+ * paths: marks that the title still presents, for the real-time fallback. */
+void fo1_lock_swap(void)
+{
     if (fo1_lock_on())
         atomic_store(&s_last_present_us, now_us());
 }
@@ -157,6 +170,7 @@ int fo1_lock_qpc(uint32_t ret, uint32_t timer_caller, uint64_t *out)
     if (!fo1_lock_on() || (ret != 0x0015D9CFu && ret != 0x0015DA8Cu && ret != 0x0015DB26u))
         return 0;
     if (ret == 0x0015D9CFu && frame_site(timer_caller)) {
+        fps60_apply();
         atomic_fetch_add(&s_vblanks, present_vblanks());
         s_spin_waits++;
         atomic_store(&s_last_present_us, now_us());
