@@ -12,5 +12,6 @@
  {"start": "0x001B6700", "note": "entry after int3 padding at 0x1B66F6-0x1B66FF; tail jmp at 0x2395AD; the lifter had merged it into sub_001B66C6"},
  {"start": "0x0021DF56", "note": "x87 return tail (fstp st0; fldz; ret): jmp from 0x21F814 and 0x21F84A, fall-through from 0x21DF54"},
  {"start": "0x0021E010", "note": "return tail (or cl,cl; ret): jg at 0x21E007 skips the store at 0x21E009, which falls through into it"},
- {"start": "0x0008FA40", "note": "call at 0x91110 (a switch case of sub_00090960); starts after switch tables and int3 padding at 0x8FA3E-0x8FA3F, ends in ret 4"}
+ {"start": "0x0008FA40", "note": "call at 0x91110 (a switch case of sub_00090960); starts after switch tables and int3 padding at 0x8FA3E-0x8FA3F, ends in ret 4"},
+ {"start": "0x001E68A0", "note": "a vtable thunk after int3 padding (mov ecx,[esp+4]; jmp [eax+0xD4]); no prologue, reached only through a pointer; icall failed at the main menu (fo2boot5)"}
 ]
