@@ -319,6 +319,16 @@ void sub_00272799(void)
 {
     uint32_t state = MEM32(esp + 8);
     sub_00272799_gen();
-    if (eax == 0)
+    if (eax == 0) {
         fo1_pad_state(state);
+        fo1_pause_pad(state);
+    }
+}
+
+/* D3D Swap (esi = the device; the present NOP method's interval from [0x1C9E8C]): the step lock counts frames here. */
+extern void sub_001C5D80_gen(void);
+void sub_001C5D80(void)
+{
+    fo1_lock_swap();
+    sub_001C5D80_gen();
 }

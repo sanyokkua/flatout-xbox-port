@@ -5,7 +5,7 @@
  *
  * The game's timer objects (sub_0015D970 and its start/reset, the QueryPerformanceCounter calls at 0x15D9CA, 0x15DA87,
  * 0x15DB21) decide how many fixed 10 ms physics steps each frame runs. With the lock their counter is driven by the
- * title's presents: each Present adds the title's own flip interval in NTSC vblanks, as on an Xbox that never misses a
+ * title's presents: each Swap adds the title's own flip interval in NTSC vblanks, as on an Xbox that never misses a
  * vblank. Every other counter reader keeps the real counter. A repeat read from a timer wait with no present between
  * waits one vblank (wait_site); 2 s without a present follows real time (logged), so no other wait can hang.
  *
@@ -15,12 +15,13 @@
  *   FO1_STEP_LOG=<file>    one line per race batch (sub_0004FFB0: the frame's whole 10 ms solver steps, after it): race
  *                          batch, the world's batch counter [+0xF1D0], race clock ms [+0xF24C], the Mersenne twister's
  *                          index and a hash of its state, then each car seen this race: address, position (car+0x180,
- *                          three floats as hex) and a hash of its first 0x4000 bytes; after '|' the host parts (GUI
+ *                          three floats as hex) and a hash of its first 0x4000 bytes (heap pointers skipped); after '|' the host parts (GUI
  *                          frame, vblanks, wall s). Compare runs with cut -d'|' -f1.
  *   FO1_PAD_STEPS=<script> pad 1 by race batch: "batch:buttons:batches,...", buttons as RECOMP_PAD_SCRIPT's plus sl/sr
  *                          (left stick full left/right). In a race it replaces what XInputGetState returns.
  *   FO1_PAD_RECORD=<file>  write pad 1 as the title reads it, one line each change: GUI frame, race batch, 18 bytes hex.
  *   FO1_PAD_REPLAY=<file>  play such a file back instead of the pad: by GUI frame outside a race, by race batch in one.
+ *   FO1_STALL=<batch>:<ms> sleep that long on the host after that race batch (a deterministic hitch, for proofs).
  *   FO1_SEED=<hex>         when the race starts loading (sub_00045320) the game's Mersenne twister is seeded with this
  *                          value, as its own sub_00144E10 does: the loader's entrant shuffle no longer depends on the
  *                          boot clock (time(0)) or the menu path.
@@ -85,9 +86,7 @@ unsigned game_steplock_flip(unsigned asked)
 {
     uint64_t t = now_us();
     atomic_fetch_add(&s_hist[asked & 7], 1);
-    if (s_mode)
-        atomic_fetch_add(&s_vblanks, fo1_field_vblanks(asked));
-    atomic_store(&s_last_present_us, t);
+    (void)t;
     if (s_probe && atomic_fetch_add(&s_presents, 1) % 150 == 149)
         fprintf(stderr, "[flip] present fields 0:%u 1:%u 2:%u 3:%u other:%u, lock vblanks %llu, spin waits %u\n",
                 s_hist[0], s_hist[1], s_hist[2], s_hist[3], s_hist[4] + s_hist[5] + s_hist[6] + s_hist[7],
@@ -95,13 +94,29 @@ unsigned game_steplock_flip(unsigned asked)
     return asked;
 }
 
-/* Waits on a timer: the GUI's physics accumulator (0x6A134, returns to 0x6A13B) ticks its timer until 10 ms have
- * gathered, and the race loop's stopwatch (sub_000A6850, returns to 0xA6869) is read again after Sleep(1) until a 10 ms
- * batch is due. On the Xbox those reads wait real time; under the lock a second read from the same site with no
- * present in between waits one vblank. */
-static int wait_site(uint32_t caller)
+/* The frame clocks: the GUI's accumulator (0x6A134, its timer read returns to 0x6A13B) and the race loop's stopwatch
+ * (sub_000A6850, returns to 0xA6869) are read once per loop iteration, and each iteration presents once. Under the
+ * lock each such read advances the counter by the title's present interval, as on an Xbox that never misses a vblank:
+ * the frame is the game loop's own, so no other thread (the GPU executor, a render thread) can shift it. A repeat read
+ * in the same iteration (the loop's own wait for 10 ms) gets the next interval, which on the Xbox is the next flip. */
+static int frame_site(uint32_t caller)
 {
-    return caller == 0x0006A13Bu ? 0 : caller == 0x000A6869u ? 1 : -1;
+    return caller == 0x0006A13Bu || caller == 0x000A6869u;
+}
+
+/* The present interval in vblanks as D3D's Swap builds it from [0x1C9E8C] (bit 0: 1, bit 1: 2, bit 2: 4; 0 = 1). */
+static uint32_t present_vblanks(void)
+{
+    uint32_t flags = MEM32(0x001C9E8Cu), field = 0;
+    if (!flags)
+        flags = 1;
+    if (flags & 1)
+        field |= 1;
+    if (flags & 2)
+        field |= 2;
+    if (flags & 4)
+        field |= 3;
+    return fo1_field_vblanks(field);
 }
 
 static uint64_t s_v0;                         /* vblank origin of the counter (the race start resets it) */
@@ -111,20 +126,23 @@ static uint64_t virtual_tsc(void)
     return s_base_tsc + fo1_vblank_tsc(atomic_load(&s_vblanks) - s_v0);
 }
 
+/* D3D's Swap (sub_001C5D80): only marks that the title still presents, for the real-time fallback. */
+void fo1_lock_swap(void)
+{
+    if (fo1_lock_on())
+        atomic_store(&s_last_present_us, now_us());
+}
+
 int fo1_lock_qpc(uint32_t ret, uint32_t timer_caller, uint64_t *out)
 {
-    static uint64_t seen[2] = { ~0ull, ~0ull };
     static uint32_t follows;
     uint64_t t, last, rest;
-    int site;
     if (!fo1_lock_on() || (ret != 0x0015D9CFu && ret != 0x0015DA8Cu && ret != 0x0015DB26u))
         return 0;
-    if (ret == 0x0015D9CFu && (site = wait_site(timer_caller)) >= 0) {
-        if (atomic_load(&s_vblanks) == seen[site]) {
-            atomic_fetch_add(&s_vblanks, 1);
-            s_spin_waits++;
-        }
-        seen[site] = atomic_load(&s_vblanks);
+    if (ret == 0x0015D9CFu && frame_site(timer_caller)) {
+        atomic_fetch_add(&s_vblanks, present_vblanks());
+        s_spin_waits++;
+        atomic_store(&s_last_present_us, now_us());
     }
     t = now_us();
     if (!s_base_tsc) {
@@ -170,6 +188,20 @@ static uint64_t s_frame;
 static long s_race_frame = -1;
 static uint32_t s_cars[CARS_MAX], s_ncars;
 
+/* A car's state hash: every word except those that look like guest heap pointers (0x00010000-0x07FFFFFF, aligned),
+ * which differ with the render's allocations (4x moves them by 4 KB) while the physics is identical. */
+static uint32_t car_hash(uint32_t car)
+{
+    uint32_t h = 2166136261u, i, w;
+    for (i = 0; i < 0x4000; i += 4) {
+        w = MEM32(car + i);
+        if (w >= 0x00010000u && w < 0x08000000u && (w & 3) == 0)
+            continue;
+        h = (h ^ w) * 16777619u;
+    }
+    return h;
+}
+
 static uint32_t fnv(uint32_t h, const uint8_t *p, size_t n)
 {
     while (n--)
@@ -214,6 +246,30 @@ void fo1_race_batch(uint32_t world)
     }
     if (s_race_frame < 0)
         return;
+    fo1_pause_race_batch();
+    {
+        static long stall_at = -2, stall_ms;
+        if (stall_at == -2) {
+            const char *e = getenv("FO1_STALL");
+            stall_at = e && *e ? strtol(e, NULL, 10) : -1;
+            stall_ms = e && strchr(e, ':') ? strtol(strchr(e, ':') + 1, NULL, 10) : 0;
+        }
+        if (s_race_frame == stall_at) {
+            struct timespec d = { stall_ms / 1000, (stall_ms % 1000) * 1000000L };
+            fprintf(stderr, "[lock] stall: %ld ms after race batch %ld\n", stall_ms, stall_at);
+            nanosleep(&d, NULL);
+        }
+    }
+    {   /* FO1_CAR_DUMP=<batch>:<file>: the first car's 0x5000 bytes after that batch (diagnostic) */
+        const char *e = getenv("FO1_CAR_DUMP");
+        if (e && s_ncars && strtol(e, NULL, 10) == s_race_frame && strchr(e, ':')) {
+            FILE *f = fopen(strchr(e, ':') + 1, "wb");
+            if (f) {
+                fwrite((const void *)XBOX_PTR(s_cars[0]), 1, 0x5000, f);
+                fclose(f);
+            }
+        }
+    }
     if (on) {
         struct timespec t;
         clock_gettime(CLOCK_MONOTONIC, &t);
@@ -221,7 +277,7 @@ void fo1_race_batch(uint32_t world)
                 MEM32(0x002B3F68u), fnv(2166136261u, (const uint8_t *)XBOX_PTR(0x003ACF58u), 2496));
         for (i = 0; i < s_ncars; i++)
             fprintf(log, " %08x:%08x,%08x,%08x:%08x", s_cars[i], MEM32(s_cars[i] + 0x180), MEM32(s_cars[i] + 0x184),
-                    MEM32(s_cars[i] + 0x188), fnv(2166136261u, (const uint8_t *)XBOX_PTR(s_cars[i]), 0x4000));
+                    MEM32(s_cars[i] + 0x188), car_hash(s_cars[i]));
         fprintf(log, " | %llu %llu %.3f\n", (unsigned long long)s_frame, (unsigned long long)atomic_load(&s_vblanks),
                 t.tv_sec + t.tv_nsec * 1e-9);
         if ((s_race_frame & 63) == 0)
