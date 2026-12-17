@@ -20,6 +20,11 @@ typedef struct {
     uint32_t world_batch, world_clock;       /* step log: offsets in the world object (batch counter, race clock ms) */
     uint32_t car_pos, car_hash_bytes;        /* step log: a car's position (3 floats) and how many bytes to hash */
     void (*race_batch_hook)(void);           /* called at each race batch (e.g. the game's pause); may be 0 */
+    /* optional (0 = none): */
+    uint32_t qpc_extra_ret;          /* a fourth QPC site of the timer object (e.g. a frame-average reset) */
+    uint32_t race_timer_ptr;         /* where the race's timer object is held, when it is on the heap (race_timer 0) */
+    int (*in_race)(void);            /* the game's own state, when GUI and race share one frame clock (gui_site ==
+                                      * race_site): the 60 fps switch is taken over only outside a race */
 } StepLockAddrs;
 
 extern const StepLockAddrs game_steplock_addrs;   /* games/<id>/ */
@@ -39,5 +44,4 @@ void sl_car_seen(uint32_t car);
 void sl_world_update(uint32_t dt_bits);
 void sl_race_batch(uint32_t world); /* after the frame's solver steps */
 void sl_pad_state(uint32_t state);  /* XInputGetState's state, after the title's own read */
-long sl_race_frame(void);           /* race batch, -1 outside a race */
 #endif

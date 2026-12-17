@@ -3,7 +3,7 @@
  *
  * steplock.c -- the step lock for titles whose physics runs fixed steps against timer objects over
  * QueryPerformanceCounter (on by default; <P>_STEPLOCK=0 turns it off, for comparisons). <P> is the game's prefix
- * (OVERLAY_PREFIX: FO1, FO2); every address comes from the game's table (game_steplock_addrs, steplock.h).
+ * (OVERLAY_PREFIX); every address comes from the game's table (game_steplock_addrs, steplock.h).
  *
  * The title's timer objects (the tick and its start/reset each call QueryPerformanceCounter) decide how many fixed
  * physics steps each frame runs. With the lock their counter is driven by the title's frames: each read of the
@@ -17,7 +17,8 @@
  *   <P>_STEP_LOG=<file>    one line per race batch (the frame's whole solver steps, after them): race batch, the
  *                          world's batch counter, race clock ms, the Mersenne twister's index and a hash of its state,
  *                          then each car seen this race: address, position (three floats as hex) and a hash of its
- *                          first bytes (heap pointers skipped); after '|' the host parts (GUI frame, vblanks, wall s).
+ *                          first bytes (heap pointers skipped); after '|' the host parts (GUI frame, vblanks since
+ *                          the race start, wall s).
  *                          Compare runs with cut -d'|' -f1.
  *   <P>_PAD_STEPS=<script> pad 1 by race batch: "batch:buttons:batches,...", buttons as RECOMP_PAD_SCRIPT's plus sl/sr
  *                          (left stick full left/right). In a race it replaces what XInputGetState returns.
@@ -27,7 +28,7 @@
  *   <P>_PAD_REPLAY=<file>  play such a file back instead of the pad: by GUI frame outside a race, by race batch in one.
  *   <P>_STALL=<batch>:<ms> sleep that long on the host after that race batch (a deterministic hitch, for proofs).
  *   <P>_SHOT_STEPS=<b,...> with <P>_SHOT_DIR: a picture after each listed race batch.
- *   <P>_CAR_DUMP=<b>:<file> the first car's bytes after that batch.
+ *   <P>_CAR_DUMP=<b>:<file> the first car's bytes (car_hash_bytes) after that batch.
  *   <P>_SEED=<hex>         when the race starts loading the title's Mersenne twister is seeded with this value, as its
  *                          own init does: the loader no longer depends on the boot clock or the menu path. */
 #include <stdatomic.h>
@@ -67,7 +68,7 @@ static void init(void)
     if (s_mode >= 0)
         return;
     e = getenv(ENV("STEPLOCK"));
-    s_mode = !(e && *e == '0');                 /* on unless FO1_STEPLOCK=0 */
+    s_mode = !(e && *e == '0');                 /* on unless <P>_STEPLOCK=0 */
     e = getenv(ENV("PROBE_FLIP"));
     s_probe = e && *e == '1';
     if (s_mode)
@@ -154,7 +155,7 @@ static void fps60_apply(uint32_t caller)
         const char *e = getenv(ENV("FPS60"));
         sl_fps60_want = e && *e == '1';
     }
-    if (sl_fps60 < 0 || caller == A->gui_site)  /* taken over in the menus only: a race keeps its rate */
+    if (sl_fps60 < 0 || (A->in_race ? !A->in_race() : caller == A->gui_site))  /* taken over in the menus only: a race keeps its rate */
         sl_fps60 = sl_fps60_want;
     if ((w & 0x7u) == 2u && !s_interval_changed)
         s_interval_seen = w;                    /* the title's own interval word */
@@ -183,7 +184,8 @@ int sl_lock_qpc(uint32_t ret, uint32_t timer_caller, uint64_t *out)
 {
     static uint32_t follows;
     uint64_t t, last, rest;
-    if (!sl_lock_on() || (ret != A->qpc_tick_ret && ret != A->qpc_start_ret && ret != A->qpc_reset_ret))
+    if (!sl_lock_on() || (ret != A->qpc_tick_ret && ret != A->qpc_start_ret && ret != A->qpc_reset_ret &&
+                             (!A->qpc_extra_ret || ret != A->qpc_extra_ret)))
         return 0;
     if (ret == A->qpc_tick_ret && frame_site(timer_caller)) {
         fps60_apply(timer_caller);
@@ -222,12 +224,15 @@ static void lock_race_start(void)
     now = virtual_tsc();
     s_base_tsc = now;
     s_v0 = atomic_load(&s_vblanks);
-    if (!A->race_timer)
-        return;
-    MEM32(A->race_timer) = (uint32_t)now;
-    MEM32(A->race_timer + 4) = (uint32_t)(now >> 32);
-    MEM32(A->race_timer + 8) = 0;
-    MEM32(A->race_timer + 12) = 0;
+    {
+        uint32_t timer = A->race_timer ? A->race_timer : A->race_timer_ptr ? MEM32(A->race_timer_ptr) : 0;
+        if (!timer)
+            return;
+        MEM32(timer) = (uint32_t)now;
+        MEM32(timer + 4) = (uint32_t)(now >> 32);
+        MEM32(timer + 8) = 0;
+        MEM32(timer + 12) = 0;
+    }
 }
 
 /* ---- proof tools ------------------------------------------------------------------------------------------------ */
@@ -273,6 +278,11 @@ void sl_car_seen(uint32_t car)
             return;
     if (s_ncars < CARS_MAX)
         s_cars[s_ncars++] = car;
+    else {
+        static int said;
+        if (!said++)
+            fprintf(stderr, "[lock] more than %d cars: the step log keeps the first %d\n", CARS_MAX, CARS_MAX);
+    }
 }
 
 void sl_world_update(uint32_t dt_bits)
@@ -312,7 +322,7 @@ void sl_race_batch(uint32_t world)
             nanosleep(&d, NULL);
         }
     }
-    {   /* FO1_SHOT_STEPS=<b1,b2,...> with FO1_SHOT_DIR: a picture of the frame drawn after each listed race batch
+    {   /* <P>_SHOT_STEPS=<b1,b2,...> with <P>_SHOT_DIR: a picture of the frame drawn after each listed race batch
          * (<dir>/b<batch>.bmp), so two runs can be compared at the same race step */
         const char *list = getenv(ENV("SHOT_STEPS")), *dir = getenv(ENV("SHOT_DIR"));
         if (list && dir) {
@@ -331,12 +341,12 @@ void sl_race_batch(uint32_t world)
             }
         }
     }
-    {   /* FO1_CAR_DUMP=<batch>:<file>: the first car's 0x5000 bytes after that batch (diagnostic) */
+    {   /* <P>_CAR_DUMP=<batch>:<file>: the first car's car_hash_bytes after that batch (diagnostic) */
         const char *e = getenv(ENV("CAR_DUMP"));
         if (e && s_ncars && strtol(e, NULL, 10) == s_race_frame && strchr(e, ':')) {
             FILE *f = fopen(strchr(e, ':') + 1, "wb");
             if (f) {
-                fwrite((const void *)XBOX_PTR(s_cars[0]), 1, 0x5000, f);
+                fwrite((const void *)XBOX_PTR(s_cars[0]), 1, A->car_hash_bytes, f);
                 fclose(f);
             }
         }
@@ -349,7 +359,7 @@ void sl_race_batch(uint32_t world)
         for (i = 0; i < s_ncars; i++)
             fprintf(log, " %08x:%08x,%08x,%08x:%08x", s_cars[i], MEM32(s_cars[i] + A->car_pos), MEM32(s_cars[i] + A->car_pos + 4),
                     MEM32(s_cars[i] + A->car_pos + 8), car_hash(s_cars[i]));
-        fprintf(log, " | %llu %llu %.3f\n", (unsigned long long)s_frame, (unsigned long long)atomic_load(&s_vblanks),
+        fprintf(log, " | %llu %llu %.3f\n", (unsigned long long)s_frame, (unsigned long long)(atomic_load(&s_vblanks) - s_v0),
                 t.tv_sec + t.tv_nsec * 1e-9);
         if ((s_race_frame & 63) == 0)
             fflush(log);
@@ -534,9 +544,4 @@ void sl_race_load(void)
     MEM32(A->mt_index) = 1;
     MEM8(A->mt_ready) = 1;
     fprintf(stderr, "[lock] race load: twister seeded with %08x\n", seed);
-}
-
-long sl_race_frame(void)
-{
-    return s_race_frame;
 }

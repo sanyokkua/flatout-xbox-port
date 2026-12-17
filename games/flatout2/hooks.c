@@ -67,24 +67,47 @@ void sub_000E01D0(void)
     }
 }
 
-/* QueryPerformanceCounter (XAPI, stdcall: one LARGE_INTEGER*, returns TRUE), FlatOut's 0x1B673F. FO2_PROBE_TIMER=1
- * (research): every 5 s, how often each return address read it, with the reader's own caller (the stack word 32 bytes
- * up, as in FlatOut's timer tick) and the counter's step since that site's last read. */
+/* ---- the step lock (engine/src/common/steplock.c) -------------------------------------------------------------
+ * FlatOut 2 keeps FlatOut's timer object (tick sub_001DF210, QPC returns 0x1DF26F; start 0x1DF32C, reset 0x1DF436)
+ * and adds a 4th QPC site, the 8-frame average's reset (sub_001DF380, 0x1DF3BD). Unlike FlatOut it has one game loop
+ * (sub_0006B1A0 on the game object [0x336598], state +0x458: 1 frontend, 2 race) with one frame clock: the average's
+ * tick sub_001DF460 calls the timer tick and returns to 0x1DF46B, in menus and races. The GameClock timer lives on
+ * the heap ([0x35BB94]). D3D's present interval word 0x24C93C (device create 0x240A30, present 0x2487E0, Swap
+ * sub_002489D0). MT19937 object 0x32AC80 (ready byte +0, index +4, state +0xC; init sub_001C2450 as FlatOut's).
+ * World [0x32293C]: batch counter +0x11000, race clock ms +0x1107C. Addresses mapped from FlatOut by disassembly
+ * (docs/RESEARCH-flatout2.md). */
 #include <stdlib.h>
 #include <time.h>
-extern void sub_00238E59_gen(void);
-void sub_00238E59(void)
+#include "common/steplock.h"
+
+static int fo2_in_race(void)
 {
-    static int s_on = -1;
-    if (s_on < 0) { const char *e = getenv("FO2_PROBE_TIMER"); s_on = e && *e == '1'; }
-    if (!s_on) { sub_00238E59_gen(); return; }
+    uint32_t g = MEM32(0x00336598u);
+    return g && MEM32(g + 0x458) == 2;
+}
+
+const StepLockAddrs game_steplock_addrs = {
+    .qpc_tick_ret = 0x001DF26Fu, .qpc_start_ret = 0x001DF32Cu, .qpc_reset_ret = 0x001DF436u,
+    .qpc_extra_ret = 0x001DF3BDu,
+    .gui_site = 0x001DF46Bu, .race_site = 0x001DF46Bu,
+    .in_race = fo2_in_race,
+    .present_word = 0x0024C93Cu,
+    .race_timer_ptr = 0x0035BB94u,
+    .mt_state = 0x0032AC8Cu, .mt_index = 0x0032AC84u, .mt_ready = 0x0032AC80u,
+    .world_batch = 0x11000u, .world_clock = 0x1107Cu,
+    .car_pos = 0x180u, .car_hash_bytes = 0x4000u,   /* car_pos: FlatOut's, not checked in FlatOut 2 yet */
+};
+
+/* QueryPerformanceCounter (XAPI, stdcall: one LARGE_INTEGER*, returns TRUE), FlatOut's 0x1B673F. The step lock owns the
+ * timer object's reads; in the tick (0x1DF26A) its own caller's return address is 32 bytes up, as in FlatOut.
+ * FO2_PROBE_TIMER=1 (research): every 5 s, how often each return address read it, with that caller and the counter's
+ * step since that site's last read. */
+static void probe_timer(uint32_t ret, uint32_t up, uint64_t v)
+{
     enum { N = 32 };
     static uint32_t s_ret[N], s_up[N], s_n[N];
     static uint64_t s_last[N], s_dsum[N];
     static time_t s_t;
-    uint32_t ret = MEM32(esp), up = MEM32(esp + 32), p = MEM32(esp + 4);
-    sub_00238E59_gen();
-    uint64_t v = (uint64_t)MEM32(p) | ((uint64_t)MEM32(p + 4) << 32);
     for (int i = 0; i < N; i++) {
         if (s_n[i] == 0) { s_ret[i] = ret; s_up[i] = up; }
         if (s_ret[i] == ret && s_up[i] == up) {
@@ -101,4 +124,103 @@ void sub_00238E59(void)
                     s_n[i] > 1 ? s_dsum[i] / (double)(s_n[i] - 1) / 733333.333 : 0.0);
         for (int i = 0; i < N; i++) { s_n[i] = 0; s_dsum[i] = 0; }
     }
+}
+
+extern void sub_00238E59_gen(void);
+void sub_00238E59(void)
+{
+    static int s_probe = -1;
+    uint32_t ret = MEM32(esp), up32 = MEM32(esp + 32), up = ret == 0x001DF26Fu ? up32 : 0, p = MEM32(esp + 4);
+    uint64_t v;
+    if (s_probe < 0) { const char *e = getenv("FO2_PROBE_TIMER"); s_probe = e && *e == '1'; }
+    if (sl_lock_qpc(ret, up, &v)) {
+        MEM32(p) = (uint32_t)v;
+        MEM32(p + 4) = (uint32_t)(v >> 32);
+        eax = 1;
+        esp += 8;
+    } else {
+        sub_00238E59_gen();
+        v = (uint64_t)MEM32(p) | ((uint64_t)MEM32(p + 4) << 32);
+    }
+    if (s_probe)
+        probe_timer(ret, up32, v);
+}
+
+/* The frontend's GUI scheduler (cdecl dt; FlatOut's sub_0013AC00): counts GUI frames for the pad record. */
+extern void sub_001B1C50_gen(void);
+void sub_001B1C50(void)
+{
+    sl_world_update(MEM32(esp + 4));
+    sub_001B1C50_gen();
+}
+
+/* One race batch (thiscall, ret 0xC; FlatOut's sub_0004FFB0): the frame's whole 10 ms solver steps. */
+extern void sub_0007E6E0_gen(void);
+void sub_0007E6E0(void)
+{
+    sub_0007E6E0_gen();
+    sl_race_batch(MEM32(0x0032293Cu));
+}
+
+/* The game's SetState (thiscall, the new state at esp+4): entering 2 (a race) draws from the twister for the race
+ * set-up before the race session seeds it with 0. FO2_SEED's reseed point. */
+extern void sub_0006B960_gen(void);
+void sub_0006B960(void)
+{
+    if (MEM32(esp + 4) == 2)
+        sl_race_load();
+    sub_0006B960_gen();
+}
+
+/* The race session's init (thiscall; seeds the twister and srand with 0): the race starts. */
+extern void sub_000861D0_gen(void);
+void sub_000861D0(void)
+{
+    sl_race_start();
+    sub_000861D0_gen();
+}
+
+/* The 8-frame average's reset (thiscall on [0x35BB90]; sub_001DF380): zeroes the ring, count, index and sum (+4..+0x30)
+ * and reads the GameClock timer's counter, but keeps the timer's carry and the step accumulator's remainder
+ * ([0x35C3BC], sub_00065140), which hold time from the menus. The game calls it on event 0x3F8 as a race begins. In a
+ * race the lock restarts there: the race start (clock origin, the timer's last reading and carry), the remainder 0,
+ * so every race sees the same 30/40 ms batches whatever came before. */
+extern void sub_001DF380_gen(void);
+void sub_001DF380(void)
+{
+    sub_001DF380_gen();
+    if (fo2_in_race() && sl_lock_on()) {
+        static int said;
+        sl_race_start();
+        MEM32(0x0035C3BCu) = 0;
+        sl_race_load();   /* FO2_SEED only: the loading screen's draws vary with the host's load time */
+        if (said++ < 4)
+            fprintf(stderr, "[fo2] race begins: frame average reset, lock clock restarted\n");
+    }
+}
+
+/* A car's update (thiscall on the car; FlatOut's sub_00037690): the step log's car list. */
+extern void sub_000488A0_gen(void);
+void sub_000488A0(void)
+{
+    sl_car_seen(ecx);
+    sub_000488A0_gen();
+}
+
+/* XInputGetState (stdcall: handle, XINPUT_STATE*): the pad script, record and replay. */
+extern void sub_002DDBF7_gen(void);
+void sub_002DDBF7(void)
+{
+    uint32_t state = MEM32(esp + 8);
+    sub_002DDBF7_gen();
+    if (eax == 0)
+        sl_pad_state(state);
+}
+
+/* D3D's Swap: the title still presents. */
+extern void sub_002489D0_gen(void);
+void sub_002489D0(void)
+{
+    sl_lock_swap();
+    sub_002489D0_gen();
 }
