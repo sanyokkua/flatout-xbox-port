@@ -66,3 +66,39 @@ void sub_000E01D0(void)
         }
     }
 }
+
+/* QueryPerformanceCounter (XAPI, stdcall: one LARGE_INTEGER*, returns TRUE), FlatOut's 0x1B673F. FO2_PROBE_TIMER=1
+ * (research): every 5 s, how often each return address read it, with the reader's own caller (the stack word 32 bytes
+ * up, as in FlatOut's timer tick) and the counter's step since that site's last read. */
+#include <stdlib.h>
+#include <time.h>
+extern void sub_00238E59_gen(void);
+void sub_00238E59(void)
+{
+    static int s_on = -1;
+    if (s_on < 0) { const char *e = getenv("FO2_PROBE_TIMER"); s_on = e && *e == '1'; }
+    if (!s_on) { sub_00238E59_gen(); return; }
+    enum { N = 32 };
+    static uint32_t s_ret[N], s_up[N], s_n[N];
+    static uint64_t s_last[N], s_dsum[N];
+    static time_t s_t;
+    uint32_t ret = MEM32(esp), up = MEM32(esp + 32), p = MEM32(esp + 4);
+    sub_00238E59_gen();
+    uint64_t v = (uint64_t)MEM32(p) | ((uint64_t)MEM32(p + 4) << 32);
+    for (int i = 0; i < N; i++) {
+        if (s_n[i] == 0) { s_ret[i] = ret; s_up[i] = up; }
+        if (s_ret[i] == ret && s_up[i] == up) {
+            if (s_n[i]) s_dsum[i] += v - s_last[i];
+            s_last[i] = v; s_n[i]++;
+            break;
+        }
+    }
+    time_t now = time(0);
+    if (now - s_t >= 5) {
+        s_t = now;
+        for (int i = 0; i < N && s_n[i]; i++)
+            fprintf(stderr, "[timer] ret %08x up %08x reads %u mean step %.3f ms\n", s_ret[i], s_up[i], s_n[i],
+                    s_n[i] > 1 ? s_dsum[i] / (double)(s_n[i] - 1) / 733333.333 : 0.0);
+        for (int i = 0; i < N; i++) { s_n[i] = 0; s_dsum[i] = 0; }
+    }
+}
