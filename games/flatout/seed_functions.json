@@ -19,5 +19,6 @@
  {"start": "0x0026F4DE", "note": "XPP USB device-driver table entry (pointer at 0x0026ADB8); starts after a ret, so the lifter merged it into the function before"},
  {"start": "0x002722D1", "note": "XPP USB device-driver table entry (pointer at 0x0026AEA4); starts after a ret, so the lifter merged it into the function before"},
  {"start": "0x00142480", "note": "vtable entry (table at 0x2A57D8): starts after the ret at 0x14247F, merged into sub_001422E0 by the lifter"},
- {"start": "0x001FDA18", "note": "XNET method reached only through a pointer (boot32 [ICALL] 0x001FDA18): clean start after ret at 0x1FDA17, switch on byte [ecx+0x8C8]"}
+ {"start": "0x001FDA18", "note": "XNET method reached only through a pointer (boot32 [ICALL] 0x001FDA18): clean start after ret at 0x1FDA17, switch on byte [ecx+0x8C8]"},
+ {"start": "0x00040530", "note": "Lua C function, the Settings table's __newindex (pushed at 0x40B99 with the name '__newindex'): every Options value written from the menus (volumes, units, gauges); unseeded, each write failed as an ICALL miss and the volume sliders never moved"}
 ]

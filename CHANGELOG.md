@@ -15,6 +15,8 @@
 - 60 fps (Tweaks, off by default): the races keep the game's real speed; they come out a little differently than at
   30 (random events), which the setting's help says.
 - Effects: Bloom + AO removed (in NFS Underground 2 it shaded flat road in hard bands).
+- Options > Audio: the volume sliders (and every other Options value) can be changed again; the game's settings
+  writer was missing from the recompiled code.
 - Sound: music and effects played as noise (the sound chip read the wrong memory for buffers in the game's heap);
   now clean.
 - Settings table test (the kit's order and help rules); settings audit started (`docs/settings-audit.md`).
