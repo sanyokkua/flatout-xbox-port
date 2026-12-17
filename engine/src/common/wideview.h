@@ -14,8 +14,10 @@ extern "C" {
 
 typedef struct {
     const uint32_t *frustum_rets;   /* return addresses of the frustum builder's calls for views that are seen, 0-ended */
-    uint32_t quad_end;              /* where the 2D queue's end pointer is held (4 vertices of 0x18 bytes, x at +0) */
+    uint32_t quad_count;            /* the 2D queue's quad count (quads of 4 vertices of 0x18 bytes, x at +0, y at +4) */
+    uint32_t quad_buf_off;          /* the queue's first quad: [renderer + quad_buf_off], renderer = the flush's this */
     float screen_w;                 /* the 2D screen's width (640) */
+    int (*hud_edges)(void);         /* 1 while the 2D is a HUD (in a race): its elements go to the picture's edges */
 } WideViewAddrs;
 
 extern const WideViewAddrs game_wideview_addrs;   /* games/<id>/ */
@@ -34,8 +36,13 @@ void wv_rewiden(uint32_t frustum, int slot);
 /* World-anchored 2D (names, flares), projected with the wide camera already: no squeeze while on. */
 void wv_hold(int on);
 
-/* After a 2D quad was queued: squeeze it to the 4:3 middle of the wide picture (a full-width quad stays full). */
+/* After a 2D quad was queued: notes whether it is world-anchored (wv_hold). */
 void wv_quad(void);
+
+/* Before the queue is drawn (thiscall flush, renderer = this): each 2D element keeps its 4:3 shape. In a HUD an element
+ * goes to its side of the wide picture (left third: the left edge, right third: the right edge, else the middle); in
+ * menus all stay in the 4:3 middle. A quad spanning the whole width (fades, dimmers) stays full. */
+void wv_flush(uint32_t renderer);
 
 #ifdef __cplusplus
 }

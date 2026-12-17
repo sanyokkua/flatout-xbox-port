@@ -255,8 +255,8 @@ void sub_002489D0(void)
  * (0x1B6BB8 -> [0x4295E8]), and the cameras then pass 9/16 instead of 3/4 as the frustum's aspect (size getter
  * 0x1BE720). The port reports 4:3 to the game, as a 4:3 Xbox does (FO2_GAME_WIDE=1 keeps the game's own 16:9, for
  * comparison), and widens the 4:3 view as in FlatOut: the frustum builder 0x1E2480 (thiscall on the frustum) for the
- * five seen views, the 2D queue (0x1B7400 rectangles, 0x1B73B0 quads; end pointer [0x42958C]), names and flares not
- * squeezed (0x7EA80, 0x1924F0, 0x1929E0). Mapped from FlatOut by disassembly (docs/RESEARCH-flatout2.md). */
+ * five seen views, the 2D queue (0x1B7400 rectangles, 0x1B73B0 quads; drawn by 0x1B7260) with the race HUD at the
+ * picture's edges, names and flares not squeezed (0x7EA80, 0x1924F0, 0x1929E0). Mapped from FlatOut by disassembly (docs/RESEARCH-flatout2.md). */
 static const uint32_t k_frustum_rets[] = {
     0x000E1DC9u,   /* race camera (0xE1BF0) */
     0x000E12F9u,   /* main menu 3D (0xE1240) */
@@ -266,7 +266,15 @@ static const uint32_t k_frustum_rets[] = {
     0
 };
 
-const WideViewAddrs game_wideview_addrs = { k_frustum_rets, 0x0042958Cu, 640.0f };
+const WideViewAddrs game_wideview_addrs = { k_frustum_rets, 0x00429588u, 0x130u, 640.0f, fo2_in_race };
+
+/* The 2D queue's flush (thiscall on the renderer; buffer [this+0x130], count [0x429588]): the HUD to the edges. */
+extern void sub_001B7260_gen(void);
+void sub_001B7260(void)
+{
+    wv_flush(ecx);
+    sub_001B7260_gen();
+}
 
 extern void sub_0012F278_gen(void);
 void sub_0012F278(void)

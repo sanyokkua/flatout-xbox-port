@@ -10,8 +10,8 @@
  *    left/right for the six views that are seen (race and menu cameras, sky dome, direction arrow). Rendering and the
  *    CPU culling read the same bounds, so what comes into view at the sides is drawn. The vertical view is unchanged.
  *  - 2D: HUD, menus and text go through two queue functions (0x13D440 rectangles, 0x13D3F0 quads), both writing four
- *    vertices of 0x18 bytes (x at +0) at the queue's end ([0x3ABBD4]). Their x is squeezed around the middle so they
- *    keep their 4:3 shape and place; a quad that spans the whole width (fades, dimmers) stays full.
+ *    vertices of 0x18 bytes (x at +0) into the queue (count [0x3ABBD0], buffer [renderer+0x12C]), drawn by 0x13D140.
+ *    There each element keeps its 4:3 shape: the race HUD goes to the picture's edges, menus stay in the middle.
  *  - Particles stay 4:3: the particle culler (0x894A0) reads the camera's bounds to pick the emitters it updates, and
  *    the per-emitter budget it leads to decides whether debris, sparks, dirt and exhaust draw from the game's one
  *    random stream (shared with the AI and damage). A wider view there changed the race (run vwide: the twister 3
@@ -45,4 +45,10 @@ static const uint32_t k_frustum_rets[] = {
     0
 };
 
-const WideViewAddrs game_wideview_addrs = { k_frustum_rets, 0x003ABBD4u, 640.0f };
+/* The HUD goes to the picture's edges while a race is loaded: the world object [0x2AE060] exists (unverified in menus). */
+static int fo1_hud(void)
+{
+    return MEM32(0x002AE060u) != 0;
+}
+
+const WideViewAddrs game_wideview_addrs = { k_frustum_rets, 0x003ABBD0u, 0x12Cu, 640.0f, fo1_hud };

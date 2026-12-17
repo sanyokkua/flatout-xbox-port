@@ -392,6 +392,14 @@ void sub_0013D440(void)
     wv_quad();
 }
 
+/* The 2D queue's flush (thiscall on the renderer): the HUD to the edges (wideview.c). */
+extern void sub_0013D140_gen(void);
+void sub_0013D140(void)
+{
+    wv_flush(ecx);
+    sub_0013D140_gen();
+}
+
 extern void sub_0013D3F0_gen(void);
 void sub_0013D3F0(void)
 {
