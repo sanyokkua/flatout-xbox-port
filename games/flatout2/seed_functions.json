@@ -7,5 +7,10 @@
  {"start": "0x002D6CBF", "note": "XPP USB device-driver table entry after a ret; FlatOut's 0x26B7FF by signature"},
  {"start": "0x002DA99E", "note": "XPP USB device-driver table entry after a ret; FlatOut's 0x26F4DE by signature"},
  {"start": "0x002DD72F", "note": "XPP USB device-driver table entry after a ret; FlatOut's 0x2722D1 by signature"},
- {"start": "0x002A0118", "note": "XNET method reached only by pointer; FlatOut's 0x1FDA18 by signature"}
+ {"start": "0x002A0118", "note": "XNET method reached only by pointer; FlatOut's 0x1FDA18 by signature"},
+ {"start": "0x00071246", "note": "shared exit (pop edi; add esp,0x824; ret 4) of sub_000709E0: je at 0x709F1 and fall-through from 0x71245"},
+ {"start": "0x001B6700", "note": "entry after int3 padding at 0x1B66F6-0x1B66FF; tail jmp at 0x2395AD; the lifter had merged it into sub_001B66C6"},
+ {"start": "0x0021DF56", "note": "x87 return tail (fstp st0; fldz; ret): jmp from 0x21F814 and 0x21F84A, fall-through from 0x21DF54"},
+ {"start": "0x0021E010", "note": "return tail (or cl,cl; ret): jg at 0x21E007 skips the store at 0x21E009, which falls through into it"},
+ {"start": "0x0008FA40", "note": "call at 0x91110 (a switch case of sub_00090960); starts after switch tables and int3 padding at 0x8FA3E-0x8FA3F, ends in ret 4"}
 ]

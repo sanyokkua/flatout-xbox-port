@@ -1,1 +1,8 @@
-{}
+{
+ "0x001B7FB6": "jle at 0x1B7F99 in sub_001B7E20 decodes a byte of the switch table at 0x1B7F90 (dispatch 0x1B7ED4); the target is inside sub_001B7FA0",
+ "0x0021E16D": "CRT x87 class check (FlatOut's 0x193729 by signature): reached only by jmp at 0x21E157 from 0x21E145, an entry with no known caller; seeding it splits sub_0021E159 (its blocks jump back to 0x21E192). Residual risk if 0x21E145 is ever called: watch the log",
+ "0x0026E484": "XONLINE: jecxz at 0x26E45C in sub_0026E2B8 decodes bytes of the switch table at 0x26E437 (dispatch 0x26E320); the target is sub_0026E463's ret 0xC",
+ "0x0026E488": "XONLINE: jecxz at 0x26E460 in sub_0026E2B8 decodes bytes of the same switch table; the target skips push ebp at the existing entry 0x26E487",
+ "0x002D4688": "D3DX data (small integers before the IDAT marker at 0x2D4698) decoded as jl at 0x2D46D5 in sub_002D46D5",
+ "0x002D46A4": "D3DX data after the IDAT marker at 0x2D4698 decoded as jno at 0x2D46E9 in sub_002D46D5"
+}
