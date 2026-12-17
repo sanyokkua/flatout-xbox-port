@@ -51,12 +51,48 @@ and checked by disassembly.
 
 ## Boot
 
-Runs with a throwaway HOME, 40 s each, under the workspace game lock. `FO1_PROBE_TIMER=1` logs the game's timer.
+Runs with a throwaway HOME, 20-200 s each. Bring-up runs do not take the workspace game lock (only timing, benchmark
+and proof runs do). `FO1_PROBE_TIMER=1` logs the game's timer; `RECOMP_WATCHDOG_SECS=<n>` prints the main thread's
+guest stack after n seconds (`engine/xboxrecomp/tools/stackwalk.py` turns it into a backtrace).
 
 | Run | Reached | Stopped by | Fix |
 |---|---|---|---|
 | boot1 (2026-12-16) | kernel start, TDATA/UDATA folders, D3D device and the first pushbuffers, Metal renderer, display mode 640x480, `flatout.bfs` opened and its index read | `[ICALL] Failed to resolve VA 0x0026AF04`, then a fault at guest 0x7FFE0000 in `sub_0012D400` | 9 seeds (below) |
 | boot2 | + USB pad on OHCI, the APU started by the game, a second game thread | `[ICALL] Failed to resolve VA 0x001486EC`, then the same fault: Lua 5.0's collector (`sub_0012D400`, clearing a Lua stack up to its call infos' tops) ran over a Lua state a failed copy left wrong | the CRT's SSE memcpy `sub_001486A0` aligns with a computed `jmp ecx` into its own `movsb` run; it is hooked with the shared memmove body (cdecl, returns dst). A scan of every lifted function for `jmp reg` built from a code address finds only its two sites |
+| boot3-5 | no crash: 45 s to the smoke timer, but no picture and one timer tick | a wait in XMV's close (`sub_00202557`): it sleeps and calls DirectSoundDoWork until each audio stream stops, and one never does. The close came at once because the movie thread read as ended (boot6) | below |
+| boot6 | the intro movie's audio stream voice started and stopped three times | a fault at 0xDE000008 in the CRT heap (`sub_00146C80`, under its spin lock): the heap was already broken | `GetExitCodeThread` (`sub_000CCA28`) reads the object `ObReferenceObjectByHandle` returns: signal state at +4, exit status at +0x120. The runtime returned the thread's TIB, whose +4 is the TLS pointer, so every thread read as ended and the movie code freed the decoder's state while the decoder ran. Each thread now has a KTHREAD-shaped object (type 6, +4 clear while it runs, set with the exit status at +0x120 on exit, kept after it); `test_guest_sched` |
+| boot7-8 | the main thread waits for the decoder in `sub_0008D480` (Sleep, pad check for skip, `GetExitCodeThread`) as it should; the movie's audio plays (stream voice 0x84, a segment a second) | no picture: nothing drawn, no flips | the movie is on the video overlay (below) |
+| boot9-10 | the first two movies end and the third starts (decoder threads #3 and #4 exit with 0) | still no picture | D3D's `EnableOverlay` (0x1C68E0) writes PVIDEO STOP and spins until BUFFER reads 0; the register thread now clears BUFFER on a stop, as the hardware does |
+| boot11 | the three intro movies on screen with the right colours (timed shots): two logo movies, then FlatOut's intro | (the 60 s run ended in the intro) | the overlay is drawn: see "Movies" below |
+| boot12-16 | the intro still playing after 200 s, every shot different | the movies ran at a third of their speed: `[perf] APU` read ~500 frames/s (1500 = real time), and XMV paces its video by the audio | DirectSound switches SECTL's sample counter off and on (0x0F -> 0x07 -> 0x0F) around voice-list edits; here the guest sits in the off gap for whole frames (it waits for the APU lock), and the frame thread ran those frames as silent monitor frames, two in three. A gap under `EP_CATCHUP_US` now stops the APU clock, as a front-end trap does, and the throttle makes the frames up: 1500 frames/s, 0 underruns, 0 clock restarts. A runtime change shared with the other Xbox ports: to be checked in NFSU and NFSU2 |
+| boot17-18 | further into the menu load | `[recomp_longjmp]` found no setjmp slot: Lua's error recovery jumped into the middle of a function | slots of setjmp buffers below the current esp belong to returned frames and are dropped (`jmp_slots.h`, `test_jmp_prune`) |
+| boot18-19 | the menu's Lua runs | `guest_vmem: failed to commit 0x7074001000` | `VirtualAlloc(MEM_COMMIT)` widens the range to 16 KB host pages before `mprotect` (`test_commit_small_page`); the open item from boot1 is fixed |
+| boot19-31 | the menu track loads | a crash in `GetCurrentThreadId` after the main TIB at 0x4000 was overwritten; `RECOMP_TRAP_NULL=1` caught the writer: the file reader's memcpy to address 0 after "Cannot lock vertex buffers" -- the contiguous arena (64 MB) was full because the menu track was loaded 5 times (~9 MB each). `FO1_PROBE_LOAD=1` showed Lua errors each time: `ipairs` returned 1.0 as its iterator | Lua's `luaB_ipairs` (0x18A240) tests a float with `fucomip; fstp; lahf; test ah,0x44; jp`, and `lahf` after an EFLAGS-writing x87 compare lifted to a comment. The lifter now loads AH from the compare (`LahfAfterFcomiTest`); 8 sites. The track loads once, no Lua errors |
+| boot32-35 | no crash for 115 s | XNET: a crash in the DHCP timer path (write to 0xFFFFFFFC) once 0x1FDA18 (an XNET method reached only by pointer) was seeded | two causes (Codex second opinion): `PhyGetLinkState` reported a cable, so XNET ran DHCP over a NIC that is plain memory; it now reports no link, as a console without a cable. And XNET's IP checksum jumps through a table whose slot 0 is 0 (0x20194C); both table readers stopped at the zero, so the arms were never lifted (`test_jump_table_null_slot`) |
+| boot36-40 | ~30 flips/s in the 3D menu, ~480 draws a frame | every picture exactly 0 | `SET_VIEWPORT_SCALE` (0x0AF0) was ignored and `SET_VIEWPORT_OFFSET` kept only for the fixed-function path; NV2A stores both in transform constants 58/59, which FlatOut's vertex programs read. Every vertex had a zero scale. Fixed in the executor (`test_viewport_ctx_slots`); found with Codex. **Title screen and menus render correctly** |
+| race1-6 | menus driven by pad commands: profile, career, car dealer, Bay Amateur Run; the race loads and runs with AI cars | the race ends ~5-6 s after the start with an empty results table, with or without input | not the car reset (`game.ini` `ResetTimeAir 5.0`; `FO1_PROBE_RESET=1` shows all wheels in contact). The race-over gate's `je` at 0x56D0F joins `test eax,eax` and `test bl,bl`; the lifter refused to merge flag states of different widths and read the never-assigned `_flags` (Codex). Joins of cmp/test snapshots now merge for the width-free conditions (ZF, unsigned and signed order; `test_flag_join`). Also after `comiss`, `jb`/`jbe`/`je`/`jp` now follow the hardware on a NaN (`test_flag_sse_compare`) |
+| race7 | a full race runs: throttle held, 68 mph, the car hits the first corner's barrier and the driver is thrown out (the game's own crash) | teal ground patches (below) | -- |
+
+**Physics step (R3, first evidence).** The car update `sub_00037690` gets `dt = 0.0100` on every call (`FO1_PROBE_RESET=1`): the
+simulation steps at a fixed 100 Hz. How many steps a frame runs and what clock decides it is the next research item.
+
+**Flag fallbacks.** A Codex pass classified all 323 conditions that read the never-assigned `_flags` (2026-12-17):
+293 are data decoded as code (D3DX tables, XONLINE strings, JPEG/PNG payloads, switch tables), 22 are bogus interior
+entries whose real owner lifts the branch correctly, 1 is a once-only guard after `lock xadd` (0x17FDD9, fixed: the
+sum of the atomic add is snapshotted, `test_lock_xadd_flags`), 1 is `sbb -> jg` (0x1CCC7C), 2 need flags carried per
+CFG edge (0x102E24, 0x1B4060), 1 needs ZF carried through a private CRT call (0x18E242, the inf/NaN path of a math
+routine) and 5 are joins of different setters (0x111D27 and 0x1120E7: `sub/add eax,4 -> jle` in SSE min/max helpers,
+which then read one element past the array; 0x1CD10E, 0x1CDA69, 0x1F6EFE). Open: a per-edge condition snapshot in the
+translator would fix the joins exactly.
+
+**Movies.** FlatOut plays XMV files with XDK D3D's video overlay: `UpdateOverlay` (around 0x1C67BD) writes the PVIDEO
+registers, there are no 3D draws and no flips while a movie plays. Values seen: two surfaces at physical 0x01074000
+and 0x00FC7000 in turn, 720x480 in (`SIZE_IN` 0x01E002D0), shown as 640x480 at 0,0 (`DS_DX` 0x1200CD = 1.125 in 12.20
+fixed point), pitch 0x5C0, `FORMAT` bit 16 set = YUY2 byte order (checked by the colours of the logos), colour-key
+display off. The runtime converts the surface to BGRA (BT.601 video range, `pvideo.h`, `test_kernel_parts`) and draws
+it over the picture; with no flips the register thread presents it once a refresh, and a timed shot during a movie
+writes the overlay frame. Not done: colour-key display (logged when a title uses it), a source origin other than 0,
+and the overlay at Picture 16:9 / Screen (it is stretched with the picture today).
 
 **Functions reached only through data.** XPP's USB device-driver table (0x26AC80..0x26AF04, data at the start of
 the XPP section) holds callbacks the disassembler never saw: 0x26AF04 has no code reference at all, and seven more
@@ -67,9 +103,7 @@ to a clean start after a `ret` or padding); it finds all 9 when they are not see
 plain numbers in library data or case tables of functions the lifter split. Run it after every relift and review
 new lines.
 
-**Open from boot1:** `guest_vmem: failed to commit 0x7074001000` (the extended area above RAM, which `boot.c` turns
-on for every game as NFSU needed it): the game's allocation fell back to the normal heap, so it is not what stopped
-the boot. `in`/`out` port access in D3D (0x1BFF1D, 0x1C0E30) and `wbinvd` run as no-ops.
+**Open from boot1:** `in`/`out` port access in D3D (0x1BFF1D, 0x1C0E30) and `wbinvd` run as no-ops.
 
 ## For the kit back-port (open)
 
