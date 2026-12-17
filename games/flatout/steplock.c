@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright (c) 2026 sanyokkua and contributors. MIT License (see LICENSES/MIT.txt).
  *
- * steplock.c -- FlatOut step lock (research; off unless FO1_STEPLOCK=1).
+ * steplock.c -- FlatOut step lock (on by default; FO1_STEPLOCK=0 turns it off, for comparisons).
  *
  * The game's timer objects (sub_0015D970 and its start/reset, the QueryPerformanceCounter calls at 0x15D9CA, 0x15DA87,
  * 0x15DB21) decide how many fixed 10 ms physics steps each frame runs. With the lock their counter is driven by the
@@ -60,7 +60,7 @@ static void init(void)
     if (s_mode >= 0)
         return;
     e = getenv("FO1_STEPLOCK");
-    s_mode = e && *e == '1';
+    s_mode = !(e && *e == '0');                 /* on unless FO1_STEPLOCK=0 */
     e = getenv("FO1_PROBE_FLIP");
     s_probe = e && *e == '1';
     if (s_mode)
