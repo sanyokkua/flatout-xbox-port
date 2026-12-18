@@ -236,6 +236,45 @@ the 2D queue, so it stayed where the 4:3 layout put it. A hook moves its x and w
 shared wide view) around the draw and puts them back. **Evidence:** seeded races at Screen (run map2) and 16:9 (run
 map169), race batch 700: the player arrow on the road line.
 
+## Owner play test 4 (2026-12-18): gender outline, menu after stunts, race-load hang
+
+Reported: the gender-select outline beside the drivers at Screen and 16:9; after a Bowling stunt the Single Player
+menu "blinked"; after more stunts a Single Event (Figure of Eight 1) hung at its loading screen.
+
+**Gender outline.** The outlines are menu images (element `0x1F4F14`, 137 x 311 and 96 x 211 2D units) drawn over the
+full-screen menu composite (`0x1E2F55`), which the title stretches across the whole picture. The wide view narrowed
+every other menu quad to the 4:3 middle, the outlines too. Tall, narrow menu art (h >= 150 units and 1.8 times its
+width, `menu_art_height` in the wide-view table) now keeps the backdrop's stretch. An earlier try that squeezed the
+full-screen composite instead made the main-menu video and the car-shop showroom 4:3 with black sides: reverted.
+**Evidence:** runs gen11 (16:9) and gscr (Screen, 1.547): MALE and FEMALE outlines on the drivers; main menu, Single
+Player and car shop unchanged.
+
+**Menu after a stunt.** The menu's backdrop and video showed white and grey blocks. The renderer keeps each render
+target by address and never let one go; the stunt's targets at `0x815BE000` (128 x 128) and `0x815C6000` (256 x 256),
+which the game clears to white, stayed after the title freed that memory and loaded menu textures there, and the menu
+sampled them. The renderer's own probe (`RECOMP_MTL_PROBE`) showed the title writing under both surfaces after the
+stunt. **Fix:** a target whose guest bytes change is no longer a target (the GPU never writes guest memory here, so
+only the title's CPU can), checked once a frame (`retire_overwritten_targets`, shared renderer). **Evidence:** Baseball
+stunt then Single Player, old build (run rtprobe): white/grey blocks; new build (run rtfix): the dark menu video as
+before the stunt, the two targets retired at frame 9,770. No target is retired in normal races of either game.
+
+**Race-load hang.** The owner's log: `[PB] NOP(1709) trap still pending` then `[OHCI0] guest IRQL never dropped`,
+repeating; the GPU trap waits for the interrupt routine, which waits until no thread holds DISPATCH_LEVEL. Found:
+- KPCR.Irql (`fs:[0x24]`) was lifted as memory, always 0: the DirectSound lock (`0x24EF10`/`0x24EF32`) raised and
+  "lowered" the IRQL inside interrupt routines (`[IRQLBUG]`, 20 a run, in FlatOut too). Now the thread's IRQL.
+- KPRCB.DpcRoutineActive (`fs:[0x58]`, XAPI waits and DirectSound) was memory too, a shared word or bytes past a
+  worker's small TIB; now the runtime's per-thread DPC count.
+- Two flag joins compiled as never taken in game code: `0x15FE94` (padding after a `jmp` counted as a path) and
+  `0x1BD60` (an `fcompi` path could not hand CF to a join with `comiss` paths). The joins left (104) are in data
+  decoded as code: D3DX/.rdata tables with no callers.
+Not proven to be the hang's cause: Codex's review agrees the IRQL misread alone nets to zero in the runtime's count,
+and the hang did not come back in scripted runs on the old or new build (it depends on timing). If it comes back, the
+log now names the threads holding DISPATCH_LEVEL (`[IRQLHOLD]`, once a run). Codex also notes `fs:[0x20]` (PRCB) and
+`fs:[0x28]` (current thread) are shared stand-ins (open).
+**Evidence:** run rtfix: Baseball, menus, Single Event to START RACE, no `[IRQLBUG]`, no trap stall. Races unchanged:
+owner race 2 identical over 11,540 batches; FlatOut's seeded race identical to its reference over 3,009 batches (runs
+a1_r4, a1_r5; run a1_r3 differed from batch 1 because the route's wall-clock menu presses met a slow load).
+
 ## Two games installed side by side (2026-12-18)
 
 From the DMG (`FlatOut-0.1.0.dmg`, both games ready), headless, throwaway HOME:

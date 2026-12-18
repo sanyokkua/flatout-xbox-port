@@ -155,7 +155,10 @@ running; about 60 s of race per row):
 - **FlatOut 2's settings-menu control names** are FlatOut's; its own controls screen was not compared.
 - **Owner play tests (2026-12-17/18):** FlatOut four rounds with a pad (menus, Career races, settings, 60 fps, sound,
   Options, the three-part menu, the hidden pointer); FlatOut 2 two recorded races and a DMG play test (races, a stunt).
-  The FlatOut 2 stunt hang and race-map fix from that test are checked by scripted runs, not yet by the owner.
+  The FlatOut 2 fixes from play test 4 (gender outline, menus after a stunt, race-load hang) are checked by scripted
+  runs, not yet by the owner.
+- **FlatOut 2 may hang at a race's loading screen** after stunts (seen once in play test 4). A likely cause is fixed, but
+  the hang depends on timing and did not come back in scripted runs, so it is not proven fixed. Quit with Cmd+Q.
 - **No release yet.** The DMG builds and installs both games (window and headless).
 - Only the USA FlatOut disc and the USA/Europe FlatOut 2 disc.
 

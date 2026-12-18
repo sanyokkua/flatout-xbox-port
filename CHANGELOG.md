@@ -49,6 +49,12 @@
   forever. Fixed in the shared recompiler with a test; FlatOut is relifted with it too. Also fixed on the way: `fprem`
   status, `fxtract`, `fscale` (x87).
 - The race map's road follows its arrows at 16:9 and Screen (it stayed in the 4:3 place).
+- The gender-select outlines sit on the drivers at 16:9 and Screen.
+- The menus after a stunt no longer show white and grey blocks: the renderer let go of render targets whose memory
+  the game reused (shared renderer).
+- Interrupt level and "DPC running" are per-thread state (they were read as memory): the sound library raised and
+  lowered the level wrongly inside interrupt routines. Two more branches that compiled as never taken are fixed. The
+  race-load hang after stunts did not come back in scripted runs; not proven fixed.
 
 ### Settings menu (both games)
 - Three parts with a frame on the active one: sections, the section's settings, the Exit Game / Close Menu buttons.
