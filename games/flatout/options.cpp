@@ -51,7 +51,6 @@ static const OverlayRow g_rows[] = {
   ROW_FXAA("FO1")
   ROW_ANISO("FO1")
   ROW_SQUARE("FO1")
-  ROW_DETAIL("FO1")
   ROW_GAMMA
   ROW_EFFECTS
   ROW_VOLUME

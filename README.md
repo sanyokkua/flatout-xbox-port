@@ -8,8 +8,8 @@ data.
 
 | Game | State |
 |---|---|
-| FlatOut (Xbox, USA) | boots, plays the intro movies, menus and Career races; races run at the Xbox's speed (step lock); saves work; settings menu with pause |
-| FlatOut 2 (Xbox) | not started |
+| FlatOut (Xbox, USA) | playable: intro movies, menus, Career races, saves; races at the Xbox's speed (step lock); settings menu with pause; 60 fps tweak. Three owner play tests (2026-12-17) |
+| FlatOut 2 (Xbox, USA/Europe) | playable: intro movies, menus, races, saves; races at the Xbox's speed (step lock); settings menu with pause; 60 fps tweak. Two owner races, recorded and replayed (2026-12-17) |
 
 ## What you need
 
@@ -18,9 +18,9 @@ data.
 | Mac | Apple Silicon (M1 or newer). Intel Macs are not supported |
 | macOS | 15 (Sequoia) or newer |
 | Apple's Command Line Tools | needed to build the game on your Mac; the installer checks and tells you how to get them (`xcode-select --install`). Xcode itself is not needed |
-| Disk space | about 1.4 GB after install (the game's files are 1.3 GB); about 3.5 GB free while installing |
+| Disk space | FlatOut: about 1.4 GB after install (its files are 1.3 GB). FlatOut 2: about 2.3 GB (its files are 2.2 GB). About 3.5 GB free while installing |
 | Memory | 8 GB is enough: in a race the game uses about 0.25 GB, plus 0.35 to 0.6 GB of graphics memory depending on the Resolution Scale (Apple Silicon shares one memory; [Performance](#performance)) |
-| The game | your own disc image (ISO) of the **USA Xbox release** of *FlatOut*. Nothing of the game is included |
+| The games | your own disc image (ISO) of the **USA Xbox release** of *FlatOut*, or of the **USA/Europe Xbox release** of *FlatOut 2* (one disc, five languages). Nothing of either game is included |
 
 ## Install
 
@@ -31,11 +31,12 @@ No release yet. When there is one:
 2. **Drop your disc image** on the window, or click Choose. The installer reads it and says which game it is before
    anything is written. One installer serves both games of this repository; other games and editions are refused.
 3. **Check where it goes** (the app to Applications; game files, saves and logs to
-   `~/Library/Application Support/FlatOut/`), then press **Install**. It copies the game's files, translates the game's
+   `~/Library/Application Support/FlatOut/` or `.../FlatOut 2/`), then press **Install**. It copies the game's files, translates the game's
    program to C, compiles it and builds the app: about 2 minutes on an M1 Pro. You can stop at any time; it removes what
    it wrote.
 4. **Play.** Opening the installer again offers **Play**, **Rebuild** (keeps saves and settings) and **Remove** (keeps
-   your saves unless you tick the box).
+   your saves unless you tick the box). With both games installed it lists them, each with its own Rebuild and Remove;
+   one game's Remove never touches the other's files. Drop the other disc to install the second game.
 
 ## Play
 
@@ -57,34 +58,46 @@ controller is connected (Settings > Controls can make it always or never):
 | C, Tab | Back | camera |
 | P, Enter | Start | pause |
 
-The functions are the game's own (Options > Controls > Configure Controller, Layout #1). Keys can be changed in the
-settings menu (Controls).
+The functions are FlatOut's own (Options > Controls > Configure Controller, Layout #1). FlatOut 2 uses the same
+pad buttons; its own controls screen was not compared yet, so the names in its settings menu may differ from the game's.
+Keys follow the pad's buttons, so they work whatever the game does with them, and can be changed in the settings menu
+(Controls).
 
 ### The settings menu
 
-Open and close it with **Back + Start** together on a controller, or **F1** (on a MacBook **fn+F1**) or **Cmd+,**. In a
-race the game pauses behind it on its own pause menu. Under the list, the chosen setting says what it does, what you
-will see and what to watch out for. Every setting changes at once.
+Open it with **Back + Start** together on a controller, or **F1** (on a MacBook **fn+F1**) or **Cmd+,**. In a race the
+game pauses behind it on its own pause menu. The menu has three parts, and a frame shows which one you are in:
+
+- the **sections** on the left: Up and Down pick one, **A** (Enter) goes into it, **B** (Esc) closes the menu;
+- the section's **settings**: Up and Down choose, Left and Right change, **B** (Esc) goes back to the sections;
+- the **Exit Game / Close Menu** buttons: **RB** (E, Tab) jumps there from anywhere, **LB** (Q) back to the sections.
+
+The mouse pointer shows only while the menu is open, and reaches everything. Under the list, the chosen setting says
+what it does, what you will see and what to watch out for. Every setting changes at once; the menu is the same in both
+games.
 
 | Section | Setting | Choices (default in bold) |
 |---|---|---|
 | Graphics | Display mode | Window, **Full Screen** (F11 also switches it) |
 | | Resolution Scale | 1x, 1.5x, **2x**, 2.5x, 3x, 4x, 5x, 6x, 7x, 8x |
-| | Picture | **4:3** (the Xbox's), 16:9, Screen (your display's shape, up to 16:9). Experimental: see Known issues |
+| | Picture | **4:3** (the Xbox's), 16:9, Screen (your display's shape, up to 16:9): a wider view, the race HUD at the screen's edges |
 | | Show FPS | **Off**, On (also **Cmd+Option+F**) |
 | | FPS Corner, FPS Size | **Top left**, top right, bottom left, bottom right; Small, **Medium**, Large |
 | | Anti-Aliasing | Off, **On** |
 | | Anisotropic Filtering | Off, 2x, 4x, 8x, **16x** |
-| | Gamma | **Original**, Modern (brighter), Warm |
-| | Effects | **Off**, Bloom |
+| | Square Pixels | Off, **On** (keeps the picture sharp at 16:9 and Screen) |
+| | Gamma | **Original** (with FlatOut 2's own screen curve), Modern (brighter), Warm |
+| | Effects (FlatOut only) | **Off**, Bloom. FlatOut 2 draws its own bloom |
 | Sound | Master Volume | 0% to 100%, **100%** |
 | Tweaks | 60 fps | **Off**, On. Changes the race a little: see Known issues |
 | Controls | Keyboard as Controller | Off, **Without a controller**, Always |
 | | Pad diagram, key list, Test controller and keys, Reset keys | |
 | Other | Game files, Saves, Logs; About; Reset all settings; Exit Game | |
 
-No Detail Distance or Reflections rows: on FlatOut they changed nothing that can be seen
-([docs/settings-audit.md](docs/settings-audit.md)).
+No Detail Distance or Reflections rows: in both games pushing the detail steps four times further and refreshing
+reflections changed nothing that can be seen (the far plane and fog decide it, and the reflections are pictures that
+come with each track). Proofs: [docs/settings-audit.md](docs/settings-audit.md) (FlatOut),
+[docs/settings-audit-flatout2.md](docs/settings-audit-flatout2.md) (FlatOut 2).
 
 ### Saving and quitting
 
@@ -115,29 +128,34 @@ else running:
 
 ## Known issues and limits
 
-- **16:9 and Screen are experimental.** FlatOut draws 4:3 only; this port widens the view (Hor+) and keeps the HUD and
-  menus 4:3 in the middle. Particles (dust, sparks) at the wide sides are not drawn: drawing them would change the race.
-  Movies stay 4:3. Split screen at 16:9 is not checked yet.
-- **60 fps changes the race a little.** The cars drive the same (the game's own 10 ms physics steps), but the game
-  draws some random numbers once a picture, so crashes, debris and the other cars' race come out differently than at
-  the Xbox's 30. Off by default.
+- **16:9 and Screen.** The Xbox versions draw 4:3 (FlatOut 2's own 16:9 mode cuts the top and bottom, so it is not
+  used); this port widens the view at the sides, moves the race HUD to the screen's edges and keeps menus, the pause
+  menu and results in a 4:3 panel in the middle. Races come out exactly as at 4:3. In FlatOut, particles (dust, sparks)
+  at the wide sides are not drawn: drawing them would change the race. Movies stay 4:3. Split screen at 16:9 is not
+  checked.
+- **60 fps changes the race a little** (both games). The cars drive the same (the games' own 10 ms physics steps), but
+  the games draw some random numbers once a picture, so crashes, debris and the other cars' race come out differently
+  than at the Xbox's 30. Off by default.
 - **The loading bar looks broken.** The game moves it by time towards an estimated total, not by what is loaded; the
   Mac loads much faster than the Xbox, so the bar jumps and the screen closes before it fills. It shows a gap at its
   left end too. Cosmetic only.
-- **Owner play tests (2026-12-17):** three rounds with a pad (menus, Career races, settings, 60 fps, sound, Options).
-- **No release yet.** The DMG builds and installs (window and headless).
-- Only the USA FlatOut disc. FlatOut 2 is recognised by the installer but not ported yet.
+- **FlatOut 2's settings-menu control names** are FlatOut's; its own controls screen was not compared.
+- **Owner play tests (2026-12-17):** FlatOut three rounds with a pad (menus, Career races, settings, 60 fps, sound,
+  Options); FlatOut 2 two recorded races. The settings rows added after them (Square Pixels, the three-part menu, the
+  hidden pointer) have not been play-tested yet.
+- **No release yet.** The DMG builds and installs both games (window and headless).
+- Only the USA FlatOut disc and the USA/Europe FlatOut 2 disc.
 
 ## Your files
 
-Everything is in `~/Library/Application Support/FlatOut/` (`game/`, `saves/` and `logs/` can be elsewhere if you
-changed them at install; `paths.ini` says where):
+Everything is in `~/Library/Application Support/FlatOut/` and `~/Library/Application Support/FlatOut 2/` (`game/`,
+`saves/` and `logs/` can be elsewhere if you changed them at install; `paths.ini` says where):
 
 | File or folder | What |
 |---|---|
 | `install.json`, `paths.ini` | the installer's record; where the game's files, saves and logs are |
-| `game/` | the disc's files (`default.xbe`, `flatout.bfs`, `data/`) |
-| `saves/` | the game's saves (`UDATA/454d0009/`: profiles and options) |
+| `game/` | the disc's files (FlatOut: `default.xbe`, `flatout.bfs`, `data/`; FlatOut 2: `default.xbe`, `flatout2.bfs`, `Data/`) |
+| `saves/` | the game's saves (`UDATA/454d0009/` or `UDATA/454d0020/`: profiles and options) |
 | `player/` | `settings.ini` (the settings menu) |
 | `cache/` | the shader cache |
 | `logs/` | the game's log and the installer's logs |
@@ -147,7 +165,8 @@ changed them at install; `paths.ini` says where):
 xboxrecomp's translator reads the game's `default.xbe` and writes its functions as C; Apple's compiler builds them for
 ARM. A runtime stands in for the Xbox (kernel, NV2A graphics, audio, USB pad); this project's Metal renderer draws the
 game's graphics commands. The game's timers follow its own frames at the Xbox's 30 fps (the step lock), so a race is the
-same on every Mac and at every setting. Details: [docs/PORTING-flatout.md](docs/PORTING-flatout.md).
+same on every Mac and at every setting. Details: [docs/PORTING-flatout.md](docs/PORTING-flatout.md),
+[docs/PORTING-flatout2.md](docs/PORTING-flatout2.md).
 
 One repository holds both games: the engine (`engine/`), the settings menu (`overlay/`) and the installer
 (`installer/`) are shared; each game has its own folder under `games/` (hooks, settings table, step lock, tests).
@@ -164,12 +183,14 @@ tools/build_deps.sh                   # SDL3 + sdl2-compat -> build/deps
 GAME_XBE=game/flatout/default.xbe tools/build_release.sh flatout   # translate and build -> build/release/flatout
 tools/smoke.sh flatout                # boot check
 tools/play.sh flatout                 # play this build (its own player folder)
-tools/make_dmg.sh <your .iso>         # the installer DMG, checked by tests/dmg_no_game_code.sh
+# FlatOut 2: the same with flatout2 and its disc
+tools/make_dmg.sh <FlatOut .iso> <FlatOut 2 .iso>   # the installer DMG, checked by tests/dmg_no_game_code.sh
 installer/test.sh                     # the installer's tests (temp folders only)
 ```
 
 Diagnostics: `RECOMP_FPS_LOG=1` (frame and GPU times), `RECOMP_FRAME_CSV=<file>`; race proofs `FO1_SEED`,
-`FO1_PAD_STEPS`, `FO1_STEP_LOG`, `FO1_PAD_RECORD` / `FO1_PAD_REPLAY`, `FO1_SHOT_STEPS`; the installer without a window:
+`FO1_PAD_STEPS`, `FO1_STEP_LOG`, `FO1_PAD_RECORD` / `FO1_PAD_REPLAY`, `FO1_SHOT_STEPS` (FlatOut 2: `FO2_`); record a
+race to replay it: `tools/record_race.sh`; the installer without a window:
 `FLATOUT_NO_UI=1` with `FLATOUT_IMPORT_ISO=<image>`, `FLATOUT_GAME=flatout` and `FLATOUT_INSTALL_DIR=<folder>`. Full
 list: [AGENTS.md](AGENTS.md) and [docs/PORTING-flatout.md](docs/PORTING-flatout.md).
 
@@ -179,7 +200,8 @@ list: [AGENTS.md](AGENTS.md) and [docs/PORTING-flatout.md](docs/PORTING-flatout.
 |---|---|
 | [CHANGELOG.md](CHANGELOG.md) | changes per version |
 | [docs/PORTING-flatout.md](docs/PORTING-flatout.md) | how FlatOut was ported: each problem, its cause, the fix and the evidence; licence blockers |
-| [docs/settings-audit.md](docs/settings-audit.md) | how each setting was proven in the running game |
+| [docs/PORTING-flatout2.md](docs/PORTING-flatout2.md) | the same for FlatOut 2 |
+| [docs/settings-audit.md](docs/settings-audit.md), [docs/settings-audit-flatout2.md](docs/settings-audit-flatout2.md) | how each setting was proven in the running game |
 | [AGENTS.md](AGENTS.md) | for developers and coding agents working on this repository |
 | [porting kit](https://github.com/sanyokkua/porting-kit) | the method, the installer and settings-menu templates, the lessons |
 
@@ -208,5 +230,5 @@ GPL-3.0-or-later as a whole ([LICENSE](LICENSE), [NOTICE](NOTICE)); files writte
 ## Legal notice
 
 Unofficial fan project, not affiliated with or endorsed by Bugbear Entertainment, Empire Interactive, Vivendi or
-Microsoft. *FlatOut* is a trademark of its owners; Xbox is a trademark of Microsoft. This repository contains no game
+Microsoft. *FlatOut* and *FlatOut 2* are trademarks of their owners; Xbox is a trademark of Microsoft. This repository contains no game
 code and no game data.

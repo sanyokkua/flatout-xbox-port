@@ -24,7 +24,6 @@ void game_picture_set(const char *screen) { g_picture = screen; }
 volatile int nv2a_mtl_fps_overlay, nv2a_mtl_fps_corner, nv2a_mtl_fps_size;
 volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso, nv2a_vk_square = 1;
 volatile int sl_fps60_want = -1;
-volatile int lod_pct = 100;
 }
 
 static bool filled(const char *s) { return s && *s; }
@@ -68,7 +67,7 @@ int main() {
   const OverlayRow *pic = find("Picture");
   CHECK(pic && !std::strcmp(pic->values[pic->def], "4:3"));
   CHECK(find("Gamma") && find("Gamma")->def == 0);
-  CHECK(find("Effects") && find("Effects")->def == 0);
+  CHECK(!find("Effects") || find("Effects")->def == 0);   // FlatOut 2 has none (its own bloom)
   // 60 fps reaches the step lock (taken over there in the menus only)
   const OverlayRow *fps = find("60 fps");
   CHECK(fps && std::string(fps->key) == std::string(OVERLAY_PREFIX) + "_FPS60");
@@ -76,13 +75,6 @@ int main() {
   CHECK(sl_fps60_want == 1);
   fps->apply(0, 0);
   CHECK(sl_fps60_want == 0);
-  // Detail Distance: the game's own distances by default; a choice reaches the LOD hook
-  const OverlayRow *det = find("Detail Distance");
-  CHECK(det && det->def == 0 && !std::strcmp(det->choices[0], "Original"));
-  det->apply(2, 0);
-  CHECK(lod_pct == 400);
-  det->apply(0, 0);
-  CHECK(lod_pct == 100);
   // Square Pixels: on by default (the renderer's own default), live
   const OverlayRow *sq = find("Square Pixels");
   CHECK(sq && sq->def == 1);

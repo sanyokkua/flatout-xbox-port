@@ -3,7 +3,8 @@
 //
 // options.cpp: FlatOut 2's table for the settings overlay (overlay/overlay_options.h; spec: porting-kit
 // docs/settings-overlay.md). Shared rows (games/common/engine_rows.inc), Picture (Hor+, hooks.c) and the 60 fps tweak (steplock.c);
-// each is proven in docs/settings-audit-flatout2.md.
+// each is proven in docs/settings-audit-flatout2.md. No Effects row: FlatOut 2 draws its own bloom, and the port's
+// bloom changed no presented pixel in a race (the audit).
 #include <cstdlib>
 
 #include "overlay.h"
@@ -50,9 +51,7 @@ static const OverlayRow g_rows[] = {
   ROW_FXAA("FO2")
   ROW_ANISO("FO2")
   ROW_SQUARE("FO2")
-  ROW_DETAIL("FO2")
   ROW_GAMMA
-  ROW_EFFECTS
   ROW_VOLUME
   {OV_TWEAKS, 0, "60 fps",
    "Runs the game at 60 pictures a second instead of the Xbox's 30.",

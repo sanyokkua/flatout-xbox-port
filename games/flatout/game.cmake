@@ -8,7 +8,6 @@ set(GAME_SOURCES
     ${GAME_DIR}/game.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common/steplock.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common/wideview.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/common/lod.c
     ${GAME_DIR}/view.c
     ${GAME_DIR}/pause.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common/boot.c

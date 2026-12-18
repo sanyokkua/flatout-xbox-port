@@ -35,6 +35,8 @@ named), `not proven`. Audit started 2026-12-17 on an Apple M-series Mac, macOS 2
 | After the second flag-join lifter fix (relift, 2026-12-17), pad script by game time: Resolution Scale 4x; a 400 ms stall at batch 500 | 3,018; 3,009 | identical to 1x (runs p30_4x, p30_stall) |
 | After seeding the Settings writer `sub_00040530` (relift, 2026-12-17): the 1x race against the one before | 3,009 | race clock, twister and every car's position identical; that one run's car-memory hash differed from batch 110. Two later runs (after the step lock moved to shared code) are byte-identical to the race from before the seed, hashes included, and to each other (one with a 479 ms host hitch): the one run's difference is not reproduced and not explained |
 | 60 fps (On), pad script by game time (`FO1_PAD_MS=1`) against the same at 30 | 2,869 equal race clocks | **differs** from the start (twister); stated in the row's help |
+| Square Pixels (Off, at 16:9; 2026-12-18, build `326b596`) | 3,008 | identical |
+| Detail Distance research: every LOD distance x4 (`FO1_LOD=400`, not shipped; 2026-12-18) | 2,994 | identical |
 
 Resolution Scale 8x was not compared: on the test Mac it runs far below real time, and the route script presses its
 menu buttons by wall time, so the run never reached the race. The step lock does not depend on the scale (1x against
@@ -53,14 +55,19 @@ menu buttons by wall time, so the run never reached the race. The step lock does
 | Gamma (`RECOMP_GAMMA`) | **Original**, Modern, Warm | post pass | replay identical | partly: shots pending |
 | Effects (`RECOMP_EFFECTS`) | **Off**, Bloom | post pass | replay identical | partly: shots pending. Bloom + AO removed 2026-12-17 (in NFSU2 the AO shaded flat road in hard bands) |
 | 60 fps (`FO1_FPS60`, Tweaks) | **Off**, On | step lock: present interval 1, one vblank a frame (`steplock.c`) | race clock 1001/60 ms a frame, 100.1 % speed at 2x; the race differs from 30 fps (twister before the start; AI up to ~300 m apart; the player's car within ~3 % over 8 s); bench at 1x/2x/4x/8x (PORTING, "60 fps") | proven as "changes the race", stated in its help; off by default |
-| Master Volume (`RECOMP_VOLUME`) | 0 ... **100 %** | APU output | replay identical | partly: listening test pending |
+| Master Volume (`RECOMP_VOLUME`) | 0 ... **100 %** | APU output | replay identical; the owner's play test (the volume rows heard) | partly: no level measurement on FlatOut (FlatOut 2's: 50 % is -2.4 dB on average, the soft limiter compresses loud parts) |
+| Square Pixels (`FO1_SQUARE`, 2026-12-18) | Off, **On** | renderer surfaces (`nv2a_post.m`); on by default before the row existed | replay identical Off at 16:9; the picture effect measured on FlatOut 2 (the same renderer code: mean difference 1.23 at 16:9) | partly: no FlatOut shot |
 | Keyboard as Controller (`RECOMP_KEYBOARD`) | Off, **Without a controller**, Always | kit input | used in every route run (injected pad) | partly |
 
-Rows the game does not get: **Detail Distance** (scaling the game's object cull, `0x119B00` / `0x119820`, by 4
+Rows the game does not get: **Detail Distance**. Two levers were tried. (1) The game's LOD steps (2026-12-18): every
+model's LOD list goes through one append (`0x15ECE0`; cars, track objects, the loose objects with `lods.ini`'s 0, 35,
+60, 100 m; the file's static ranges and `plants.ini` are never read); every distance x4 left the race identical and
+changed 0.71 % of the presented frame at batch 150 (the music title box and faint lines far ahead) and nothing at
+batches 600, 1,200 and 2,000: far tyre stacks and barrels look the same. (2) Scaling the game's object cull, `0x119B00` / `0x119820`, by 4
 changed 0.6 % of the pixels at race batch 150, the start straight, and none at batches 600, 1,200 and 2,000; side by
 side the change cannot be seen: on this track the far plane and fog decide what is seen. The hook stays as a research
 switch, `FO1_DETAIL`. A first run scaled only half of the cull, a wrong stack slot that a Codex review found),  **Reflections** (the cars reflect a cube map authored for each track and loaded with it;
-the game never renders one, so there is nothing to refresh), **Square Pixels** (not ported yet).
+the game never renders one, so there is nothing to refresh), and no **Square Pixels** gap any more (the row above).
 
 ## 4. Picture (Hor+)
 

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -IB
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 sanyokkua and contributors
 """Tell which of the port's games a default.xbe is, from games/*/game.json (xbe.title_id and xbe.sections).

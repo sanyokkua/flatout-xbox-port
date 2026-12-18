@@ -83,7 +83,6 @@ void sub_000E01D0(void)
 #include "common/steplock.h"
 #include "pause.h"
 #include "common/wideview.h"
-#include "common/lod.h"
 
 static int fo2_in_race(void)
 {
@@ -334,8 +333,3 @@ void sub_001929E0(void)
     sub_001929E0_gen();
     wv_hold(0);
 }
-
-/* Detail Distance (common/lod.h): a model's LOD list append (thiscall on the list; stack: mesh, float distance;
- * ret 8): [list + 8 * count] = mesh, distance; count++. Every LOD list goes through it (the same function as FlatOut's 0x15ECE0, byte for byte). */
-extern void sub_001E0710_gen(void);
-void sub_001E0710(void) { lod_append(sub_001E0710_gen); }

@@ -42,12 +42,6 @@ static void apply_gamma(int, int at_start) {          // the core has already se
 // in the renderer); Off stretches the 4:3-wide surface at present, as a plain scaler would.
 static void apply_square(int choice, int) { nv2a_vk_square = choice; }
 
-// Detail Distance (common/lod.c): the game's own LOD distances, from the next track or car load.
-extern "C" volatile int lod_pct;
-static const char *const k_detail[] = {"Original", "2x", "4x"};
-static const char *const k_detail_v[] = {"100", "200", "400"};
-static void apply_detail(int choice, int) { lod_pct = std::atoi(k_detail_v[choice]); }
-
 // No "Bloom + AO": in NFS Underground 2 the screen-space AO shaded flat road in hard bands (removed there 2026-12-17);
 // the renderer keeps RECOMP_AO for tests only. A saved "ssao" from a test build loads as Off.
 static const char *const k_fx[] = {"Off", "Bloom"};
@@ -123,13 +117,6 @@ static void apply_keyboard(int choice, int) {
    "A slightly sharper picture, most of all on thin upright lines. The scene itself does not change. Nothing changes at 4:3.", \
    "A little slower at big scales.", \
    k_off_on, COUNT(k_off_on), 1, 0, 0, P "_SQUARE", k_01, apply_square, 0, 0, 0, 0, 0},
-
-#define ROW_DETAIL(P) \
-{OV_GRAPHICS, 0, "Detail Distance", \
-   "Keeps the detailed models of cars, tyres and track objects further away before the game swaps in simpler ones.", \
-   "Cars and loose objects ahead keep their full shape for longer. Applies from the next race.", \
-   "Costs a little speed. It cannot add detail the game does not have, and what the fog and the far plane hide stays hidden.", \
-   k_detail, COUNT(k_detail), 0, 0, 0, P "_LOD", k_detail_v, apply_detail, 0, 0, 0, 0, 0},
 
 #define ROW_GAMMA \
 {OV_GRAPHICS, "Look", "Gamma", \

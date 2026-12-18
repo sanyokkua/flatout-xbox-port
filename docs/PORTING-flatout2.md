@@ -1,7 +1,9 @@
 # Porting FlatOut 2 (Xbox)
 
-Facts for the second game of this repository, read from the disc in place (2026-12-16) and from its `default.xbe`
-(2026-12-17). Marks: **[read]** from the disc or the code, **[inferred]** concluded, not proven.
+How FlatOut 2 was ported: each problem, its cause, the fix and the evidence. FlatOut 2 shares the engine, the settings
+menu and the installer with FlatOut ([PORTING-flatout.md](PORTING-flatout.md)); this page holds what is FlatOut 2's own.
+Facts were read from the disc in place (2026-12-16) and from its `default.xbe` (2026-12-17). Marks: **[read]** from the
+disc or the code, **[inferred]** concluded, not proven. Settings proofs: [settings-audit-flatout2.md](settings-audit-flatout2.md).
 
 ## The disc
 
@@ -47,6 +49,22 @@ the two 2D quad queue functions (0x13D440 -> 0x1B7400, 0x13D3F0 -> 0x1B73B0), th
 0x185B60) and the timer read (0x1B673F -> 0x238E59). The particle culler (0x894A0) and Lua's `ipairs` (0x18A240, Lua 5.0)
 have no match. So the Hor+ picture and the step lock can likely follow FlatOut's design [inferred]; each is proven again
 for FlatOut 2 before it ships.
+
+## Lift and boot (2026-12-17)
+
+FlatOut 2 lifts with the same recompiler as FlatOut, after FlatOut's lifter fixes (cpuid as the Pentium III, `fcmovcc`,
+x87 unordered compares, `lahf`, flag joins). What FlatOut 2 needed on top:
+
+| Problem | Cause | Fix | Evidence |
+|---|---|---|---|
+| A call into real code stayed a stub (0x8FA40) | the start (`push ecx; push edi; mov edi, ecx`) sits after switch tables the sweep decoded into; the seed landed inside an instruction and was refused | lifter: `push ecx` followed by a register save counts as a prologue (`push ecx` alone still does not) | `test_gap_prologue`; stubcheck 0 real-code stubs |
+| A switch split in two (sub_000709E0, a stub at 0x70ED3) | a lone `int3` between a `jmp` and the next case was taken as padding, ending the function | lifter: a lone `int3` is padding only when the next function starts on a 16-byte boundary (every real one in both games does) | lifter test; FlatOut relifted: 34 wrong splits fewer, stubcheck 0 |
+| The loader waited forever at the Dolby movie | the movie reader's "primed" test (0xE01D0) asks for ring index 5; reads finish at once here, so the XMV thread passes 5 between two polls | hook: a full current slot also counts as primed (`games/flatout2/hooks.c`) | all four intro movies play (fo2boot3) |
+| The main menu crashed (icall failed) | a vtable thunk at 0x1E68A0 is reached only through a pointer, with no prologue, after `int3` padding | seed | fo2boot6: saves created, the main menu with its video |
+| Options would not have changed anything; the first race load crashed | 10 more functions reached only through Lua tables or callbacks (the Lua Settings `__index` / `__newindex`, `GetValueMin`, sign-in calls, callbacks; 0x861C0 folded across `int3` padding) | seeds; `tools/immscan.py` now checks every byte offset, so overlapping pushes are found | immscan clean; races load; Options values change |
+
+Result: 11,540 functions, none failed, 0 stubs into real code (`tools/stubcheck.py flatout2`), 0 free targets
+(`tools/immscan.py`). The XDK library hooks are FlatOut's, found by signature (section below).
 
 ## Game clock and step lock (2026-12-17)
 
@@ -156,3 +174,23 @@ The owner felt the sky and the road looked over-bright ("like HDR").
   loads the identity ramp, so its picture does not change.
 - **Proof:** FlatOut 2 presented pixels (RECOMP_SHOT_PRESENTED=1, race batch 400) equal ramp(frame buffer) with a mean
   error of 2-3 levels from scaling the shot (5-10 without the ramp); seeded races of both games identical to before.
+
+## 60 fps (2026-12-18)
+
+The Tweaks row asks D3D for one vblank a present instead of the game's two (the shared step lock, as in FlatOut).
+
+- **Speed:** from race batch 300, 16.683 ms of race clock a frame, exactly one vblank: 100 % (run fo2f60). The race
+  clock moves in whole 10 ms steps at both rates (30 fps: 30 and 40 ms a frame; 60 fps: 10 and 20 ms), so the physics
+  keep the Xbox's step.
+- **The race differs from 30 fps.** With the pad script by game time (`FO2_PAD_MS=1`, the same input at both rates;
+  runs fo2m30 / fo2m60), all 8 cars are equal for the first second; the twister is apart from the start and the other
+  cars drift within 2 s (5.8 m for the player's car and up to 104 m for the others at 30 s). As in FlatOut, the game
+  draws random numbers once a picture. Stated in the row's help; off by default.
+- The row is taken over in the menus only: a race keeps the rate it started with.
+
+## Owner play tests
+
+| Date | What | Result |
+|---|---|---|
+| 2026-12-17 | race 1, recorded with `tools/record_race.sh` (screen recording) | no glitches seen, sound fine; the replay did not match (the race start fix above) |
+| 2026-12-17 | race 2 (Desert Oil Field, 4 laps), recorded and replayed | no glitches seen; the replay identical over 11,540 race batches. Sky and road felt over-bright: the screen curve (above) |
