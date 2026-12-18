@@ -248,7 +248,7 @@ When the two "none upstream" rows are cleared, the repo becomes MIT; xemu's part
   helpers, per-game DMG and kit tools, `new_port.sh --games`, `publish_check.sh` game data, the three-zone overlay, and
   the docs (`project-structure.md` section 11, `release-and-installer.md` 2.2.1, `settings-overlay.md`).
 
-## Owner play tests (2026-12-17/18)
+## Owner play tests (2026-12-17 to 2026-12-19)
 
 | Round | Found | Status |
 |---|---|---|
@@ -256,6 +256,7 @@ When the two "none upstream" rows are cleared, the repo becomes MIT; xemu's part
 | 2 (15.46) | sound and 60 fps fine; the game's own Options > Audio sliders did not move | fixed: Settings writer seeded (`opt1-8`) |
 | 3 (16.49, a full Career race at 60 fps, volumes, Exit Game) | the loading bar jumps and has a gap at its left end | open, cosmetic. The bar is drawn at `0x7A200`: its fill is `[obj+0x174] / [obj+0x170]`, where `+0x174` grows by a step times 0.001 each frame and stops at `+0x170`. It measures time, not data, and the Mac loads much faster than the Xbox. The gap is not explained yet. |
 | 4 (2026-12-18, 10.29, DMG: two races at 60 fps, the three-part menu, the hidden pointer, Exit Game) | no issues (a separate review of the recording agrees) | - |
+| 5 (2026-12-19, screen recording 00.08, 12 min, and a phone video with sound, 3 min: Career races at 16:9 "Screen", 6x, 60 fps; a long jump event; the settings menu; Exit Game) | the engine sound "probably has crackles or something wrong ... like loud more than should be" (owner); one frame with a black triangle (recording review) | open: "Engine sound review" and "Recording review" below |
 
 Lesson (to the kit): a C function that only a script engine calls, registered by pointer (`push func; push name;
 call register`), is invisible to the lifter's call graph. Its failure shows only as an `[ICALL] Failed to resolve`
@@ -267,3 +268,75 @@ for ICALL failures.
 `fprem` left the old x87 status, `fxtract` was dropped (see PORTING-flatout2.md, play test 3). FlatOut has one
 `fxtract` site; the seeded audit race after the relift is identical to its baseline over 3,009 race batches
 (`a1_zf` / `a1_base`), and its race map sits correctly at 16:9 (it is queued 2D, unlike FlatOut 2's).
+
+## Engine sound review (2026-12-19, play test 5)
+
+**Report.** The owner, after play test 5: the car engine sound "probably has crackles or something wrong ... like loud
+more than should be"; not the volume settings, the way the engine is played. Music and the other sounds are clean.
+
+**Result: no certain cause found.** Reviewed by reading the code (no game run: the Mac was busy with a FlatOut 2 play
+test), with a second opinion from Codex (gpt-6.2-sol, high effort, read-only), the game's own sound bank and the two
+recordings. One certain fault was found and fixed (below), but it is not expected to be the one the owner hears. The
+suspects are ranked; none is proven.
+
+**Facts.**
+- The audio path on the Mac: the game's FMOD 3.73 drives the XDK DirectSound library, which programs the emulated MCPX
+  voice processor (`engine/xboxrecomp/src/apu/apu_vp.c`, from xemu). Its 32 mix bins go to `apu_dsp.c`, a stand-in for
+  the GP/EP DSP that runs no DSP program, then to `apu_xaudio2.c` (SDL output on the Mac).
+- FlatOut's sound effects are one bank, `data/sound/sfx.fsb` (FSB3, 191 samples; the engines are configured in
+  `data/sound/engine_<n>_0.bed` inside `flatout.bfs`). Every one of the 191 is **mono Xbox ADPCM at 22,050 Hz, flagged
+  as a hardware 3D sound** (`FSOUND_HW3D`); every length is a whole number of 64-sample ADPCM blocks; 137 have a loop
+  over the whole sample, 54 other loop points. Music is a separate set of 2D stereo streams. So the engine is a 3D
+  voice and the music is not: the paths below that only 3D voices take are the first suspects.
+- Pitch changes keep the voice's fractional position (`voice_resample` only changes its step), ADPCM blocks are
+  decoded on their own (the predictor comes from each block header), and the per-voice volume (`attenuate`, 1/64 dB
+  steps) and headroom are xemu's. No fault found there.
+
+**Fixed: a looping voice skipped its last sample.** `voice_get_samples` reads samples CBO..EBO inclusive, 32 at a time,
+but ended the loop when `cbo >= ebo`: when a block of 32 ended just before EBO, sample EBO was never played and the
+voice jumped back to LBO. A loop 32k+1 samples long lost one sample every lap (a small step at the loop rate); a stream
+segment could lose its last sample. The check is now `cbo > ebo` (`apu_vp.c`). Test: `engine/tests/test_apu_loop_end.c`
+(`ctest -R apu_loop_end`) plays loops of 33, 65, 64, 40 and 1 samples through the real function with a fake guest RAM;
+before the fix the 33 and 65 loops failed ("sample 32 of the run is 0, expected 32"), after it all pass. xemu has the
+same check. **Why it is probably not the owner's sound:** FlatOut's whole-sample loops are 64k samples long, which this
+fault never touches; only 3 of the 54 other loop points have a 32k+1 length, and only if the game loops at them.
+Shared code: FlatOut 2 builds and its tests pass; neither game was run with it (unverified in the game).
+
+**Suspects, strongest first (none proven).**
+
+| # | What | Why it fits | Evidence | How certain |
+|---|---|---|---|---|
+| 1 | The DSP stand-in folds 3D voices and effect sends into stereo as dry sound (`apu_dsp.c`, `s_downmix`, `RECOMP_APU_MIXDOWN_ALL` on by default) | only 3D voices use the four 3D submix bins (front and back pairs, summed both to the same side) and the reverb send (bin 10, added at -3 dB to both sides). On the Xbox the GP's programs process these; a reverb send is never heard dry. An in-phase signal in front-left and the reverb send comes out 4.65 dB louder on the left than the front-left alone (Codex) | code reading; which bins and volumes FlatOut's engine voices use was not logged | likely a level difference against the Xbox; not shown to be the reported sound |
+| 2 | Two soft limiters bend loud parts: the mix goes through `tanh` (full scale), then Master Volume, then `16384 * tanh(x / 16384)` (a -6 dBFS ceiling, `apu_output_safety`) | at the default Master Volume (100 %) the second stage already takes 0.8 dB off a sample at 8,000 and 2.1 dB at 12,000; a loud harmonic sound held in it gains harmonics (rasp) and sounds squashed and loud | an output dump from the seeded audit route (run a2_base, 2026-12-18, `RECOMP_AUDIO_DUMP`, 20 s after the limiter; which part of the route it covers is not recorded, its second half has the engine at speed): RMS -16.1 dBFS, peak 15,130 of the 16,384 ceiling (4.9 dB taken off there), 14.6 % of samples above 8,000, 0.9 % above 12,000. At 50 % volume: RMS -18.5 dBFS | measured that the limiter works on the race; not shown that this is what the owner hears |
+| 3 | Volume steps: each 32-sample frame uses the voice's newest target volume at once (`apu_vp.c`, mix into bins) | the engine's volume is set every game frame; a step on a loud waveform is a small click, at the frame rate a buzz. the MCPX is described with volume tracking (xboxdevwiki's APU page, cited by Codex, not checked here); this model and xemu have none | code reading | speculative: FlatOut's tracking setup and the size of its steps are unknown |
+| 4 | The resampler is linear between two samples, with no filter (`voice_resample`) | the 22,050 Hz samples played at 48 kHz leave mirror images of their top octave, and above 2.18x pitch they alias; both move with the RPM | code reading (Codex: a looped 18 kHz tone stepped at 2x comes out at 12 kHz) | speculative: the engine's pitch range is unknown; the real chip's interpolation is not documented |
+| 5 | Codex also found: a voice is mixed while DirectSound holds its lock bit (half-written volumes for one frame); a CBO seek keeps stale samples; the host queue drops whole blocks at its cap | each would click | code reading | weak: music is clean, and each needs a condition not seen |
+
+**Recordings (play test 5).**
+- Phone video (176 s, the phone's microphone in front of the Mac's speakers): the high band (above 5 kHz, 2 ms windows)
+  has 9 sharp transients 12 dB or more over their surroundings and 141 at 8 dB or more (0.9 a second in the circuit
+  race), with no regular spacing (none at the frame or buffer rate). The spectrogram shows the engine's harmonics and
+  broad vertical lines at impacts. What it can't show: clipping in the Mac's own output (the recording peaks at -29
+  dBFS, through a room and the phone's own processing) or a level compared with an Xbox.
+- The port's own output dump from the audit route (run a2_base, above): the same detector finds 0 isolated transients in 20 s. So
+  in that race there are no dropouts or splices in the output; what is left is level and tone (suspects 1 to 4).
+
+**Next (needs a run; not done here):** log the engine voices' bins, volumes and pitch (`RECOMP_APU_TRACE=1`,
+`RECOMP_APU_VOICE_DUMP=<voice>,<file>,<start>,<secs>`); A/B the downmix (`RECOMP_APU_MIXDOWN_ALL=0` plays only bins 0
+and 1, a diagnostic only) and the limiter (Master Volume 70 %), with the owner listening; dump the output at full revs.
+
+**What the owner should listen for:** whether the engine is harsh or loud at high revs only (suspects 2 and 4), at
+every speed (1), or crackles when the revs change quickly, at gear changes or on/off the throttle (3); and whether
+Master Volume at 70 % makes it go away (2).
+
+## Recording review (play test 5)
+
+The screen recording (12 min, 3456x2234 at 240 fps) was sampled at its key frames (708, about one a second) into
+contact sheets; the phone video at one frame in four seconds.
+- **One glitch:** a large black triangle over the top-left of the picture for one game frame, at a race start on a
+  sunset circuit (race clock 0:05.11; 2 s around it sampled at 20 frames a second: only that frame has it). Not
+  reproduced or explained; a single-frame vertex fault is a guess. Known issue.
+- Otherwise as intended: menus, the car dealer, the race HUD at the screen's edges at 16:9 ("Screen"), crashes and the
+  long jump, results and the Career money afterwards ("SAVING", then the garage), the settings menu and Exit Game.
+- Not covered: frames between key frames (1 s apart), except the 2 s around the glitch.
+- Screenshots for the README come from this recording (`docs/screenshots/flatout/`, cropped, 1600 wide).
