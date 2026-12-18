@@ -221,13 +221,32 @@ blockers; every file written for this repo is MIT (`SPDX-License-Identifier: MIT
 
 When the two "none upstream" rows are cleared, the repo becomes MIT; xemu's part stays separate.
 
-## For the kit back-port (open)
+## Settings round 2 (2026-12-18)
+
+- **Detail Distance, the game's own lever.** Every model's LOD list is built by one append (`0x15ECE0`, thiscall: a
+  mesh and a float distance on the stack, `ret 8`); its callers are cars (`0x30C3B..0x315C0`), track objects
+  (`0x66969`, `0x117D1D`, `0x11D1E1`) and the loose objects (`0x12390C`) with `lods.ini`'s `FadeInDynamicRanges`
+  (0, 35, 60, 100 m, read at `0x120A9A`). The file's static ranges and `plants.ini` are never read. A hook that
+  multiplied every distance by 4 (2x and 4x tried) left the seeded race identical over 2,994 race batches, and the
+  presented frames differed by 0.71 % at batch 150 (the music title box) and 0.00 % at 600, 1,200 and 2,000. Far
+  barrels and tyre stacks look the same: the far plane and fog decide what is seen. The row is not offered, the hook
+  was removed. FlatOut 2 has the same append (`0x1E0710`) and the same result.
+- **Square Pixels** became a row (on by default, the renderer's behaviour before): races identical with it off at 16:9.
+- **Settings menu navigation** (owner request, 2026-12-17): three zones (sections, rows, Exit Game / Close Menu bar),
+  LB / Q to the sections, RB / E / Tab to the bar, Back one zone up and then closes; the menu opens on the sections;
+  an accent frame marks the active zone. The SDL adapter hides the mouse pointer unless the menu is open
+  (`cursor_shown()`). Overlay tests: `overlay/tests/overlay_core_test.cpp` (`test_navigation`, `test_cursor`).
+
+## For the kit back-port
 
 - **Cross-volume app swap (installer, from the kit).** `install_steps.sh` moves the old app into `PORT_WORK` and the
   new one out of it. When the game folder (and so `PORT_WORK`) is on another drive than the app, both moves are
   copies; a Stop that ends in SIGKILL during the copy can leave a partial app and roll back the old one. The fix
   belongs in the kit's installer: stage the new app on the app's own volume and swap by rename. Found by a Codex
-  review on 2026-12-16; not reachable when the game folder stays on the Mac's own drive (the default).
+  review on 2026-12-16; not reachable when the game folder stays on the Mac's own drive (the default). Still open.
+- Done on 2026-12-18 (porting kit branch `multigame-template`): the multi-game installer (schema 2), the Xbox probe
+  helpers, per-game DMG and kit tools, `new_port.sh --games`, `publish_check.sh` game data, the three-zone overlay, and
+  the docs (`project-structure.md` section 11, `release-and-installer.md` 2.2.1, `settings-overlay.md`).
 
 ## Owner play tests (2026-12-17)
 

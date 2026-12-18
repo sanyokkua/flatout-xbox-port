@@ -866,21 +866,17 @@ static double scale_for_height(double view_px)
 }
 
 /* Square pixels: a widescreen title's 640-wide picture is stretched 4:3 -> 16:9
- * at render time instead of at present (RECOMP_SQUARE=0 never). */
+ * at render time instead of at present. nv2a_vk_square is the settings row (<PREFIX>_SQUARE). */
 static int square_pixels(void)
 {
-    static int allowed = -1, widescreen = -1;
-    if (allowed < 0) {
-        const char *e = getenv("RECOMP_SQUARE");
-        allowed = !(e && e[0] == '0');
-    }
+    static int widescreen = -1;
     if (widescreen < 0)
         widescreen = xbox_video_widescreen() != 0;
     if (!s_resize.square_known) {
         s_resize.square_known = 1;
         s_resize.square_used = nv2a_vk_square != 0;
     }
-    return allowed && s_resize.square_used && widescreen;
+    return s_resize.square_used && widescreen;
 }
 
 /* The render scale of one surface. 320x240 targets (the blur ring) render at

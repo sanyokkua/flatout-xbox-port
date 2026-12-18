@@ -1,0 +1,42 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "FlatOut 2",
+  "system": "Xbox",
+  "type": "recomp",
+  "original": {
+    "region": "USA, Europe",
+    "serial": "0x454D0020",
+    "sha1": "aebd9219d86f627dba865543b8470ca1912fe692",
+    "files": [
+      {
+        "name": "default.xbe",
+        "sha1": "22936f1e5e4b71110a1cdc5a64bb65c96d192bfc"
+      }
+    ]
+  },
+  "project": "FlatOut 2 for Mac",
+  "status": "in-progress",
+  "targets": [
+    "macOS"
+  ],
+  "toolchain": "Xboxrecomp",
+  "approach": "Static recompilation of the Xbox x86 code to C (xboxrecomp), Metal renderer and Mac host, Xbox step lock for the game's speed. Shares its engine, settings menu and installer with FlatOut in one repository",
+  "started": "2026-12-17",
+  "maintainers": [
+    {
+      "name": "sanyokkua",
+      "link": "https://github.com/sanyokkua"
+    }
+  ],
+  "links": [
+    {
+      "label": "xboxrecomp",
+      "url": "https://github.com/sp00nznet/xboxrecomp"
+    },
+    {
+      "label": "FlatOut in the same repository",
+      "url": "https://github.com/sanyokkua/flatout-xbox-port/blob/main/.recomp.json"
+    }
+  ],
+  "notes": "0.1.0 in progress, not released. macOS 15+ on Apple Silicon, the USA/Europe disc (five languages); built on the player's Mac from their own disc image (the installer checks default.xbe). Intro movies, menus, races and saves; races at the Xbox's own 30 fps and speed (step lock); seeded races and recorded owner races replay identically; settings menu with the game's pause, Picture 16:9 / Screen (Hor+, the game's own 16:9 crops), the game's own screen curve applied, a 60 fps tweak (changes the race, off by default). Two owner races recorded and replayed (2026-12-17). GPL-3.0-or-later as FlatOut (docs/PORTING-flatout2.md)."
+}

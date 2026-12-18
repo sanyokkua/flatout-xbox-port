@@ -7,25 +7,24 @@ DMG holds no game code. Read [README.md](README.md), then [docs/PORTING-flatout.
 fix, evidence for every step) and the porting kit (https://github.com/sanyokkua/porting-kit): `docs/platforms/xbox.md`,
 `docs/migration.md`.
 
-## Status (0.1.0 in progress, 2026-12-17)
+## Status (0.1.0 in progress, 2026-12-18)
 
-| Area | Status |
-|---|---|
-| FlatOut: boot, movies, menus, Career race | work (M-series Mac, macOS 27) |
-| FlatOut: game speed | step lock on by default; seeded races bit-identical at 1x/4x and under a host stall (`docs/PORTING-flatout.md`, "Game clock") |
-| FlatOut: pause from the settings menu | in a running race (the game's own PAUSED menu) |
-| FlatOut: saves | profiles and options written and read back |
-| FlatOut: settings rows | 12 rows; 7 replay-proven identical; Picture 16:9 / Screen (Hor+) experimental, replay identical; no Detail Distance or Reflections row (`docs/settings-audit.md`) |
-| FlatOut: 60 fps | research only (`FO1_FPS60`): 78 % speed, race differs |
-| FlatOut 2 | stage 2, not started (installer probe knows it) |
-| Installer, DMG | multi-game (schema 2); DMG 5.7 MB passes the no-game-code check; headless install/rebuild/remove/stop checked; window install by hand not yet |
+| Area | FlatOut | FlatOut 2 |
+|---|---|---|
+| Boot, movies, menus, races, saves | work; 3 owner play tests | work; 2 owner races recorded and replayed |
+| Game speed | step lock (30 fps) on by default; seeded races identical at 1x/4x and under a stall | the same |
+| Pause from the settings menu | the game's own pause menu | the same |
+| Settings rows | every row replay-proven (`docs/settings-audit.md`); Picture with edge HUD; no Detail Distance / Reflections (measured: nothing to show) | every row replay-proven (`docs/settings-audit-flatout2.md`); no Effects (own bloom), no Detail Distance / Reflections |
+| 60 fps (Tweaks) | 100 % speed, race differs (in its help), off by default | the same |
+| Overlay | three zones (sections, rows, Exit/Close bar), LB/RB jumps; pointer only while the menu is open | shared |
+| Installer, DMG | multi-game (schema 2); headless install/rebuild/remove/stop checked | ready in the installer |
 
 ## Layout
 
 - `engine/`: shared code. `xboxrecomp/` runtime and lifter; `src/apple/` Mac host; `src/common/` boot, pad; `src/xdk/`
   XDK 5849 library hooks shared by both games. It names no game (`tests/shared_neutral.sh`).
 - `games/<id>/`: one folder per game: `game.cmake`, `game.json`, `lift.env`, `seed_functions.json`, `hooks.c` (the one
-  file of hand-written replacements the lifter reads), `steplock.c`, `pause.c`, `options.cpp`, `tests/`.
+  file of hand-written replacements the lifter reads), `pause.c`, `options.cpp`; shared rows `games/common/engine_rows.inc` and the table test `games/common/tests/`.
 - `overlay/`, `installer/`, `mac/`, `tools/`, `tests/`, `docs/`.
 
 ## Build and test
@@ -34,9 +33,11 @@ fix, evidence for every step) and the porting kit (https://github.com/sanyokkua/
   `RECOMP_GEN_DIR` outside the repo (`LIFT_ONLY=1` after editing `hooks.c`).
 - Build: `cmake -S engine -B <build> -DGAME=<id> && ninja -C <build>`; tests: `ctest` in the build folder; lifter tests:
   `python -m pytest tools/recomp tools/disasm` from `engine/xboxrecomp` (11 known failures, the same as NFSU's tree).
-- Proof runs (FlatOut): `FO1_SEED`, `FO1_PAD_STEPS`, `FO1_STEP_LOG`, `FO1_STALL`, `FO1_PAD_RECORD/REPLAY`,
-  `FO1_SHOT_STEPS` + `FO1_SHOT_DIR` (`games/flatout/steplock.c`). Compare step logs before the `|` (the host fields
-  after it differ by design).
+- Proof runs: `FO1_SEED`, `FO1_PAD_STEPS`, `FO1_PAD_MS`, `FO1_STEP_LOG`, `FO1_STALL`, `FO1_PAD_RECORD/REPLAY`,
+  `FO1_SHOT_STEPS` + `FO1_SHOT_DIR`; FlatOut 2 the same with `FO2_` (shared `engine/src/common/steplock.c`, per-game
+  addresses). `tools/record_race.sh <id> <dir> <binary>` records a race to replay. Compare step logs before the `|`
+  (the host fields after it differ by design); car heap addresses move with the Resolution Scale, compare positions.
+- `RECOMP_SHOT_PRESENTED=1` takes shots of the presented frame (after FXAA, gamma, bloom, the FPS counter).
 
 ## Working rules
 

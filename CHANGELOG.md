@@ -10,8 +10,11 @@
 - The settings menu pauses a race with the game's own pause menu.
 - Saves work: profiles and options are written and read back (the kernel refused file writes from the game's high
   heap, so a profile came back "damaged").
-- Picture 16:9 and Screen (experimental, off by default): a wider view, the HUD and menus keep their 4:3 shape; races
-  stay identical to 4:3 (the particle cull keeps the 4:3 view, because it steers the game's random numbers).
+- Picture 16:9 and Screen (4:3 by default): a wider view; in a race the HUD goes to the screen's edges, menus keep their
+  4:3 shape; races stay identical to 4:3 (the particle cull keeps the 4:3 view, because it steers the game's random
+  numbers).
+- Square Pixels row (on by default, as before the row): races identical with it off.
+- No Detail Distance row: pushing the game's own detail steps 4 times further showed nothing (measured).
 - 60 fps (Tweaks, off by default): the races keep the game's real speed; they come out a little differently than at
   30 (random events), which the setting's help says.
 - Effects: Bloom + AO removed (in NFS Underground 2 it shaded flat road in hard bands).
@@ -25,6 +28,31 @@
   different widths, lock xadd, jump tables with a null slot 0, viewport transform constants, the colour clear value in
   16-bit surfaces, the movie overlay, thread exit codes, setjmp slots, small commits on 16 KB pages, the APU clock gap.
 
+### FlatOut 2
+- Boots to the main menu with its four intro movies, menus, profiles, Career and races; saves work.
+- Lift fixes (with tests): a `push ecx; push edi` start counts as a function start; a lone `int3` is padding only when
+  it lines up the next function on 16 bytes. 25 functions reached only through pointers, Lua tables or callbacks are
+  seeded (the Lua Settings reader and writer among them, so Options values change).
+- The movie loader no longer waits forever: a full movie buffer counts as ready (reads finish at once here).
+- Step lock on by default (the Xbox's 30 fps), seeded races replay identically; races recorded with
+  `tools/record_race.sh` replay exactly (two owner races, 14,513 and 11,540 race steps).
+- The settings menu pauses a race with the game's own pause menu.
+- Picture 4:3 / 16:9 / Screen (Hor+): the game's own 16:9 mode crops the top and bottom, so the port draws 4:3 and
+  widens it; the race HUD at the edges; races identical to 4:3.
+- Brightness as on the Xbox: the game's own screen curve (gamma ramp) is applied when a frame is shown; the picture was
+  too bright and cold without it.
+- 60 fps (Tweaks, off by default): 100 % speed, the race differs from 30 (stated in its help).
+- Settings audit: every row replay-proven identical (`docs/settings-audit-flatout2.md`); no Effects row (the game draws
+  its own bloom), no Detail Distance or Reflections rows (nothing to show).
+
+### Settings menu (both games)
+- Three parts with a frame on the active one: sections, the section's settings, the Exit Game / Close Menu buttons.
+  LB (Q) jumps to the sections, RB (E, Tab) to Exit / Close, Back goes one level up and then closes.
+- The mouse pointer is hidden over the game and shows only while the menu is open.
+
 ### Repo
 - One repo for FlatOut and FlatOut 2: shared engine, per-game folders (`games/<id>/`), a multi-game installer
-  (`installer/installer.json` schema 2, the probe tells the games apart).
+  (`installer/installer.json` schema 2, the probe tells the games apart). Both games install side by side; Remove and
+  Rebuild act on one game only.
+- Shared settings rows (`games/common/engine_rows.inc`) and one settings-table test for every game.
+- The porting kit's newer installer texts and test fixes; `publish_check.sh` refuses game data files (`.bfs`, `.fsb`).

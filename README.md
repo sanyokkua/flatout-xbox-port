@@ -119,9 +119,22 @@ else running:
 | 60 fps, 4x | 59.5 fps, p99 24.9 ms | | | 99.3 % |
 | 60 fps, 8x | 58.4 fps, p95 29.1 ms | | | 96.8 % |
 
+FlatOut 2, the same Mac, 2026-12-18, in a race (Pinegrove, seeded, the throttle held; the game lock held, nothing else
+running; about 60 s of race per row):
+
+| Setting | Frames | Peak memory (process) | Game speed |
+|---|---|---|---|
+| 1x | 30 fps, p99 34.0 ms, no stutters | 0.26 GB | 100.1 % |
+| 4x | 30 fps, p99 34.1 ms, 1 stutter | 0.28 GB | 100.1 % |
+| 8x | 29.8 fps, p99 34.5 ms, 12 stutters | 0.34 GB | 99.4 % |
+| 4x, 16:9 | 30 fps, p99 34.3 ms, 10 stutters | 0.29 GB | 100.1 % |
+| 60 fps, 2x | 60 fps, p99 17.6 ms, no stutters | 0.27 GB | 100.1 % |
+| 60 fps, 4x | 59.8 fps, p99 17.6 ms, 12 stutters | 0.28 GB | 99.8 % |
+| 60 fps, 8x | 53.3 fps, p99 25.7 ms, 20 stutters | 0.34 GB | 86.1 % |
+
 - The races are paced by frames, as on the Xbox: a Mac that cannot draw a frame in time makes the game slower, not just
   the picture. Choose a lower Resolution Scale if the FPS counter shows less than 30 (or 60 with the 60 fps tweak; on
-  an M1 Pro 60 fps holds at 2x and nearly at 4x).
+  an M1 Pro 60 fps holds at 2x and nearly at 4x in both games; at 8x FlatOut 2 runs at 86 % speed).
 - Each scale gives exactly the same race (checked frame by frame).
 - The game process itself peaks at about 0.25 to 0.29 GB of memory. Install: 2 minutes 8 seconds.
 - Older Macs (M1, M2 without Pro) and external displays were not measured.

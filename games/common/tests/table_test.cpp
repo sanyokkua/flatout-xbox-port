@@ -67,7 +67,8 @@ int main() {
   const OverlayRow *pic = find("Picture");
   CHECK(pic && !std::strcmp(pic->values[pic->def], "4:3"));
   CHECK(find("Gamma") && find("Gamma")->def == 0);
-  CHECK(!find("Effects") || find("Effects")->def == 0);   // FlatOut 2 has none (its own bloom)
+  if (std::string(OVERLAY_PREFIX) == "FO2") CHECK(!find("Effects"));                 // its own bloom; ours showed nothing
+  else CHECK(find("Effects") && find("Effects")->def == 0);
   // 60 fps reaches the step lock (taken over there in the menus only)
   const OverlayRow *fps = find("60 fps");
   CHECK(fps && std::string(fps->key) == std::string(OVERLAY_PREFIX) + "_FPS60");
