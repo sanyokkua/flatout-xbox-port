@@ -174,8 +174,15 @@ static void fps60_apply(uint32_t caller)
 }
 
 /* D3D's Swap: marks that the title still presents, for the real-time fallback. */
+static unsigned s_swaps;   /* the title's frames: its presents (D3D Swap) and its loop's clock reads, game thread */
+unsigned sl_swap_count(void)
+{
+    return s_swaps;
+}
+
 void sl_lock_swap(void)
 {
+    s_swaps++;
     if (sl_lock_on())
         atomic_store(&s_last_present_us, now_us());
 }
@@ -188,6 +195,7 @@ int sl_lock_qpc(uint32_t ret, uint32_t timer_caller, uint64_t *out)
                              (!A->qpc_extra_ret || ret != A->qpc_extra_ret)))
         return 0;
     if (ret == A->qpc_tick_ret && frame_site(timer_caller)) {
+        s_swaps++;                            /* the game loop's frame (FlatOut 2 presents outside the Swap hook) */
         fps60_apply(timer_caller);
         atomic_fetch_add(&s_vblanks, present_vblanks());
         s_spin_waits++;

@@ -12,7 +12,11 @@
  *    be given the stock bounds (wv_unwiden / wv_rewiden), so the race does not change.
  * Drawing only: no game state is read or written except the frustum bounds of this frame and the queued vertices. */
 #include "wideview.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include "recomp_funcs.h"
+#include "steplock.h"
+#include "wideview_logic.h"
 
 #define A (&game_wideview_addrs)
 
@@ -88,7 +92,8 @@ void wv_quad(void)
         s_held[n - 1] = s_no_squeeze > 0;
 }
 
-typedef struct { float x0, x1, y0, y1; } Box;
+static int s_log;   /* RECOMP_WV_LOG: this flush is logged */
+
 
 static Box quad_box(uint32_t q)
 {
@@ -116,9 +121,8 @@ static float move_x(float x, int side, float s)
     return side < 0 ? x / s : side > 0 ? w - (w - x) / s : w / 2 + (x - w / 2) / s;
 }
 
-static void place(uint32_t start, uint32_t from, uint32_t to, float x0, float x1, float s, int edges)
+static void place(uint32_t start, uint32_t from, uint32_t to, int side, float s)
 {
-    int side = side_of(x0, x1, edges);
     uint32_t k;
     int i;
     for (k = from; k < to; k++) {
@@ -130,6 +134,109 @@ static void place(uint32_t start, uint32_t from, uint32_t to, float x0, float x1
             MEMF(a) = move_x(MEMF(a), side, s);
         }
     }
+}
+
+/* A frame's elements come in many flushes (a panel's nine pieces, a bar and its caption are queued and drawn one by
+ * one), so one flush cannot see that they belong together. Each element of a frame is kept; when the next frame
+ * begins, the elements of one piece are joined into groups (linked()), and each group's side (and whether it is
+ * backdrop art) is decided from the whole group. The next frame's elements take their group's answer: a HUD panel moves as one piece, a panel's
+ * edges stay on it. An element not seen the frame before (just appeared, or moved far) decides alone, for one frame. */
+#define WV_KEEP 512
+typedef struct { Box b; int side, art, group; } Seen;
+static Seen s_cur[WV_KEEP], s_prev[WV_KEEP];
+static unsigned s_ncur, s_nprev, s_frame = ~0u;
+static int s_edges_cur;
+
+static int art_shape(const Box *g, int edges)
+{
+    float h = g->y1 - g->y0;
+    return !edges && A->menu_art_height > 0.0f && h >= A->menu_art_height && h >= 1.8f * (g->x1 - g->x0);
+}
+
+static void close_frame(void)
+{
+    static int up[WV_KEEP], sides[WV_KEEP];
+    static Box gb[WV_KEEP];
+    unsigned i, j;
+    for (i = 0; i < s_ncur; i++)
+        up[i] = (int)i;
+    for (i = 0; i < s_ncur; i++)
+        for (j = i + 1; j < s_ncur; j++)
+            if (wv_linked(&s_cur[i].b, &s_cur[j].b, j == i + 1)) {
+                int a = wv_root(up, (int)i), b = wv_root(up, (int)j);
+                if (a != b)
+                    up[b] = a;
+            }
+    for (i = 0; i < s_ncur; i++)
+        if (wv_root(up, (int)i) == (int)i)
+            gb[i] = s_cur[i].b;
+    for (i = 0; i < s_ncur; i++) {
+        int r = wv_root(up, (int)i);
+        Box *g = &gb[r];
+        if ((int)i != r) {
+            const Box *b = &s_cur[i].b;
+            g->x0 = b->x0 < g->x0 ? b->x0 : g->x0; g->x1 = b->x1 > g->x1 ? b->x1 : g->x1;
+            g->y0 = b->y0 < g->y0 ? b->y0 : g->y0; g->y1 = b->y1 > g->y1 ? b->y1 : g->y1;
+        }
+    }
+    for (i = 0; i < s_ncur; i++)
+        sides[i] = 0;
+    for (i = 0; i < s_ncur; i++) {
+        int own = side_of(s_cur[i].b.x0, s_cur[i].b.x1, s_edges_cur);
+        sides[wv_root(up, (int)i)] |= own < 0 ? 1 : own > 0 ? 2 : 0;
+    }
+    for (i = 0; i < s_ncur; i++) {
+        int r = wv_root(up, (int)i);
+        s_prev[i].b = s_cur[i].b;
+        /* a piece with a part at one edge goes to that edge whole; with parts at both (a centred panel's sides) or
+         * none, it stays in the middle */
+        s_prev[i].side = sides[r] == 1 ? -1 : sides[r] == 2 ? 1 : 0;
+        s_prev[i].art = art_shape(&gb[r], s_edges_cur);
+        s_prev[i].group = r;
+    }
+    s_nprev = s_ncur;
+    s_ncur = 0;
+}
+
+/* The answer kept for an element like b in the frame before: the same size, at most 24 units away (a sliding popup). */
+static const Seen *seen_before(const Box *b)
+{
+    const Seen *best = 0;
+    float bd = 24.0f;
+    unsigned i;
+    for (i = 0; i < s_nprev; i++) {
+        const Box *p = &s_prev[i].b;
+        float d;
+        if (p->x1 - p->x0 > b->x1 - b->x0 + 0.5f || p->x1 - p->x0 < b->x1 - b->x0 - 0.5f
+            || p->y1 - p->y0 > b->y1 - b->y0 + 0.5f || p->y1 - p->y0 < b->y1 - b->y0 - 0.5f)
+            continue;
+        d = (p->x0 > b->x0 ? p->x0 - b->x0 : b->x0 - p->x0) + (p->y0 > b->y0 ? p->y0 - b->y0 : b->y0 - p->y0);
+        if (d <= bd) {
+            bd = d;
+            best = &s_prev[i];
+            if (d == 0.0f)
+                break;
+        }
+    }
+    return best;
+}
+
+/* One element of this frame (queue slots from..to, box g): kept for the grouping, placed by its group's answer. */
+static void element(uint32_t start, uint32_t from, uint32_t to, const Box *g, int edges, float s)
+{
+    const Seen *p = seen_before(g);
+    int side = p ? p->side : side_of(g->x0, g->x1, edges), art = p ? p->art : art_shape(g, edges);
+    if (!edges)
+        side = 0;
+    if (s_log > 0)
+        fprintf(stderr, "[wv] %u-%u x %.1f..%.1f y %.1f..%.1f side %d art %d%s\n", from, to, g->x0, g->x1, g->y0,
+                g->y1, side, art, p ? "" : " (new)");
+    if (s_ncur < WV_KEEP) {
+        s_cur[s_ncur].b = *g;
+        s_ncur++;
+    }
+    if (!art)
+        place(start, from, to, side, s);
 }
 
 int wv_span(float *x0, float *x1)
@@ -154,6 +261,25 @@ void wv_flush(void)
         return;
     start = MEM32(A->quad_end) - 0x60u * n;
     edges = A->hud_edges && A->hud_edges();
+    if (sl_swap_count() != s_frame || edges != s_edges_cur) {
+        if (edges != s_edges_cur)
+            s_ncur = 0;               /* a race began or ended: the groups of the other screen do not apply */
+        close_frame();
+        s_frame = sl_swap_count();
+        s_edges_cur = edges;
+    }
+    /* RECOMP_WV_LOG=<n>: dev only, n flushes (RECOMP_WV_LOG_HUD: race HUD only; RECOMP_WV_SKIP: after that many) */
+    {
+        static int left = -1, tick;
+        if (left < 0)
+            left = getenv("RECOMP_WV_LOG") ? atoi(getenv("RECOMP_WV_LOG")) : 0;
+        s_log = left > 0 && (edges || !getenv("RECOMP_WV_LOG_HUD"))
+                && tick++ >= (getenv("RECOMP_WV_SKIP") ? atoi(getenv("RECOMP_WV_SKIP")) : 0);
+        if (s_log) {
+            left--;
+            fprintf(stderr, "[wv] flush: %u quads, hud %d, frame %u\n", n, edges, s_frame);
+        }
+    }
     for (k = 0; k <= n; k++) {
         Box b = { 0, 0, 0, 0 };
         int skip = 1, joins = 0;
@@ -164,9 +290,7 @@ void wv_flush(void)
             joins = open && !skip && b.y0 <= g.y1 + 2 && b.y1 >= g.y0 - 2 && b.x0 <= g.x1 + 12 && b.x1 >= g.x0 - 12;
         }
         if (open && !joins) {
-            float h = g.y1 - g.y0;
-            if (edges || A->menu_art_height <= 0.0f || h < A->menu_art_height || h < 1.8f * (g.x1 - g.x0))
-                place(start, from, k, g.x0, g.x1, s, edges);
+            element(start, from, k, &g, edges, s);
             open = 0;
         }
         if (k == n || skip)

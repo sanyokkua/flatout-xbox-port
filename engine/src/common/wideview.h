@@ -18,7 +18,7 @@ typedef struct {
     uint32_t quad_end;              /* the queue's end pointer: the queue functions append there (0x60 bytes a quad) */
     float screen_w;                 /* the 2D screen's width (640) */
     int (*hud_edges)(void);         /* 1 while the 2D is a HUD (in a race): its elements go to the picture's edges */
-    float menu_art_height;          /* 0, or: in menus an element at least this tall (2D units) and 1.8 times taller
+    float menu_art_height;          /* 0, or: in menus a piece (its joined elements) at least this tall (2D units) and 1.8 times taller
                                      * than wide (a figure's outline) is art placed on the menu's backdrop, which the
                                      * title draws across the whole picture; it keeps the backdrop's stretch instead of
                                      * being narrowed to the middle */

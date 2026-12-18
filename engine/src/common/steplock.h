@@ -34,6 +34,7 @@ extern volatile int sl_fps60_want;   /* the overlay's choice; taken over outside
 
 int sl_lock_on(void);
 void sl_lock_swap(void);   /* D3D Swap, on the game thread */
+unsigned sl_swap_count(void);   /* how many times sl_lock_swap ran: the title's frames */
 /* The counter for a QueryPerformanceCounter call returning to `ret` (inside the timer, called from timer_caller):
  * 1 and *out when the lock owns that reader. */
 int sl_lock_qpc(uint32_t ret, uint32_t timer_caller, uint64_t *out);
