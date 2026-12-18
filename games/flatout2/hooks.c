@@ -268,7 +268,11 @@ static const uint32_t k_frustum_rets[] = {
     0
 };
 
-const WideViewAddrs game_wideview_addrs = { k_frustum_rets, 0x00429588u, 0x0042958Cu, 640.0f, fo2_race_running };
+/* Menus: the backdrop (the menu scene, composited by 0x1E2F55 as one whole-screen quad) fills the picture, and the
+ * gender screen's driver outlines (137 x 311 and 96 x 211 units, drawn by the image element 0x1F4F14) are placed on it:
+ * tall, narrow art (at least 150 units tall, 1.8 x its width) keeps the backdrop's shape. Text, icons and the picture
+ * panels (wider than tall) stay in the 4:3 middle. */
+const WideViewAddrs game_wideview_addrs = { k_frustum_rets, 0x00429588u, 0x0042958Cu, 640.0f, fo2_race_running, 150.0f };
 
 /* The 2D queue's flush (thiscall on the renderer; buffer [this+0x130], count [0x429588]): the HUD to the edges. */
 extern void sub_001B7260_gen(void);

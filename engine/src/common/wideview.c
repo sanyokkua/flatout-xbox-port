@@ -6,7 +6,8 @@
  *    CPU culling read the same bounds, so what comes into view at the sides is drawn. The vertical view is unchanged.
  *  - 2D: when the queue is drawn, its quads are grouped into elements (a run of quads on one line, a dial) and each
  *    element is narrowed to its 4:3 shape: in a race HUD it goes to its edge of the wide picture (as a game made for
- *    16:9 places it), in menus all stay in the 4:3 middle; a quad spanning the whole width (fades, dimmers) stays full.
+ *    16:9 places it), in menus all stay in the 4:3 middle; a quad spanning the whole width (fades, dimmers) stays full,
+ *    and so does (menu_art_height) tall, narrow menu art drawn over a backdrop that the title stretches across the picture.
  *  - A culler whose result reaches the game's state (e.g. a particle budget drawing from the game's random stream) can
  *    be given the stock bounds (wv_unwiden / wv_rewiden), so the race does not change.
  * Drawing only: no game state is read or written except the frustum bounds of this frame and the queued vertices. */
@@ -163,7 +164,9 @@ void wv_flush(void)
             joins = open && !skip && b.y0 <= g.y1 + 2 && b.y1 >= g.y0 - 2 && b.x0 <= g.x1 + 12 && b.x1 >= g.x0 - 12;
         }
         if (open && !joins) {
-            place(start, from, k, g.x0, g.x1, s, edges);
+            float h = g.y1 - g.y0;
+            if (edges || A->menu_art_height <= 0.0f || h < A->menu_art_height || h < 1.8f * (g.x1 - g.x0))
+                place(start, from, k, g.x0, g.x1, s, edges);
             open = 0;
         }
         if (k == n || skip)
