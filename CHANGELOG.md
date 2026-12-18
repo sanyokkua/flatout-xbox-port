@@ -50,6 +50,10 @@
   status, `fxtract`, `fscale` (x87).
 - The race map's road follows its arrows at 16:9 and Screen (it stayed in the 4:3 place).
 - The gender-select outlines sit on the drivers at 16:9 and Screen.
+- 16:9 and Screen: the music popup's text stays on its plate, the opponent health bar stays with its portrait and
+  name, the START RACE panel stays whole, and the Career popup's frame no longer shows black bars beside it. The wide
+  view now joins a widget's pieces over the whole frame (the game draws them in separate batches) and places them as
+  one (shared code, FlatOut checked too).
 - The menus after a stunt no longer show white and grey blocks: the renderer let go of render targets whose memory
   the game reused (shared renderer).
 - Interrupt level and "DPC running" are per-thread state (they were read as memory): the sound library raised and

@@ -275,6 +275,30 @@ log now names the threads holding DISPATCH_LEVEL (`[IRQLHOLD]`, once a run). Cod
 owner race 2 identical over 11,540 batches; FlatOut's seeded race identical to its reference over 3,009 batches (runs
 a1_r4, a1_r5; run a1_r3 differed from batch 1 because the route's wall-clock menu presses met a slow load).
 
+## Owner play test 5 (2026-12-18): 16:9 HUD pieces apart
+
+Reported at 16:9: the music popup's song text at the left edge but its plate further right over the position counter;
+the opponent health bar apart from its portrait and name; black side bars beside the Career "Welcome" popup's frame.
+
+**Cause.** FlatOut 2 flushes its 2D queue many times a frame (a 9-piece panel, a bar and its caption each come in their
+own flush). The wide view decided each element's side alone within one flush: the song text (left third) went to the
+edge, its 512-unit plate (centre in the middle) stayed; the bar (118..315, centre just past a third) stayed while its
+strip and portrait moved. The tall, thin pieces of the popup's frame passed the gender-outline rule (`menu_art_height`)
+and kept the backdrop stretch, so they stood outside the narrowed panel.
+
+**Fix (shared, `engine/src/common/wideview.c`, rules in `wideview_logic.h` with `test_wideview_logic`).** Elements are
+kept for the whole frame. A frame is counted at the game loop's frame clock read (FlatOut 2 presents outside the Swap
+hook that FlatOut uses). When a frame ends, its elements are joined into pieces: a caption drawn right after its plate
+and lying in it, or pieces sharing a whole edge. A piece with a part at one edge goes to that edge whole; with parts at
+both edges or none it stays in the middle; the art rule is judged on the whole piece. The next frame places each
+element by its piece (an element not seen in the frame before decides alone, for one frame). Overlap alone does not
+join: the popup's plate lies over the position and lap counters, a panel corner over the speedometer.
+**Evidence:** run wv4 (16:9): popup and text together at the left edge, health bar with its portrait, START RACE panel
+whole in the middle, the top counters at the edges; run cm1 (16:9): car-shop and Career popups whole, gender outline
+on the driver. Races: FlatOut 2 seeded race at 16:9 identical to 4:3 in car positions, race clock and random numbers
+(597 batches; a heap address in the car hash moved by 0x1000); FlatOut seeded race at 16:9 identical to 4:3 (run
+a1_w169b, 2,994 batches).
+
 ## Two games installed side by side (2026-12-18)
 
 From the DMG (`FlatOut-0.1.0.dmg`, both games ready), headless, throwaway HOME:
