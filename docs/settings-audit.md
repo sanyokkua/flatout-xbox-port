@@ -4,7 +4,8 @@ One line per row of the settings menu (`games/flatout/options.cpp`; the kit's co
 The rule: a setting may only make the game better, never worse; what cannot be proven is off by default and marked
 experimental; the original stays; choices rise from left to right, the original or off first (checked for every row
 by `game_table_test`, which uses the kit's `row_order_problem`). Status words: `proven`, `partly` (what is missing is
-named), `not proven`. Audit started 2026-12-17 on an Apple M-series Mac, macOS 27; work in progress.
+named), `not proven`. Audit started 2026-12-17 on an Apple M-series Mac, macOS 27; brought up to date for the 0.1.0
+release candidate on 2026-12-19 (no new runs that day: the figures come from the runs named).
 
 ## 1. Method
 
@@ -37,6 +38,7 @@ named), `not proven`. Audit started 2026-12-17 on an Apple M-series Mac, macOS 2
 | 60 fps (On), pad script by game time (`FO1_PAD_MS=1`) against the same at 30 | 2,869 equal race clocks | **differs** from the start (twister); stated in the row's help |
 | Square Pixels (Off, at 16:9; 2026-12-18, build `326b596`) | 3,008 | identical |
 | Detail Distance research: every LOD distance x4 (`FO1_LOD=400`, not shipped; 2026-12-18) | 2,994 | identical |
+| Picture 16:9 with the race HUD at the edges and the wide view's widget joining (2026-12-18, run a1_w169b against a1_w43) | 2,994 | identical |
 
 Resolution Scale 8x was not compared: on the test Mac it runs far below real time, and the route script presses its
 menu buttons by wall time, so the run never reached the race. The step lock does not depend on the scale (1x against
@@ -48,14 +50,14 @@ menu buttons by wall time, so the run never reached the race. The step lock does
 |---|---|---|---|---|
 | Display mode (`RECOMP_FULLSCREEN`) | Window, **Full Screen** | host (`mac_main.c`) | window switch seen in runs | partly: not audited with shots |
 | Resolution Scale (`FO1_SCALE`) | 1x ... 8x, **2x** | renderer (`nv2a_vk_scale_pct`) | replay identical at 4x; bench at 1x, 4x, 8x: 30 fps, p99 33.9 ms, 100.1 % speed (README, Performance) | done |
-| Picture (`RECOMP_SCREEN`) | **4:3**, 16:9, Screen | Hor+ in `view.c` (frustum `0x160520`, particle cull `0x894A0` kept 4:3, 2D queue `0x13D440` / `0x13D3F0`) | replay identical at 16:9; shots of race, menus and a movie (section 4) | partly: Screen and split screen not audited; experimental |
+| Picture (`RECOMP_SCREEN`) | **4:3**, 16:9, Screen | Hor+ in `view.c` (frustum `0x160520`, particle cull `0x894A0` kept 4:3, 2D queue `0x13D440` / `0x13D3F0`); race HUD at the edges (`engine/src/common/wideview.c`) | replay identical at 16:9 (also with the edge HUD); shots of race, menus and a movie (section 4); Screen on a 16:10 display in the owner's play test 5 (recording, README screenshots) | partly: split screen not audited |
 | Show FPS (`RECOMP_FPS_COUNTER`), corner, size | **Off**, On | renderer overlay | replay identical | partly: shots pending |
 | Anti-Aliasing (`FO1_FXAA`) | Off, **On** | renderer | replay identical | partly: shots pending |
 | Anisotropic Filtering (`FO1_ANISO`) | Off ... **16x** | renderer | replay identical | partly: shots pending |
 | Gamma (`RECOMP_GAMMA`) | **Original**, Modern, Warm | post pass | replay identical | partly: shots pending |
 | Effects (`RECOMP_EFFECTS`) | **Off**, Bloom | post pass | replay identical | partly: shots pending. Bloom + AO removed 2026-12-17 (in NFSU2 the AO shaded flat road in hard bands) |
 | 60 fps (`FO1_FPS60`, Tweaks) | **Off**, On | step lock: present interval 1, one vblank a frame (`steplock.c`) | race clock 1001/60 ms a frame, 100.1 % speed at 2x; the race differs from 30 fps (twister before the start; AI up to ~300 m apart; the player's car within ~3 % over 8 s); bench at 1x/2x/4x/8x (PORTING, "60 fps") | proven as "changes the race", stated in its help; off by default |
-| Master Volume (`RECOMP_VOLUME`) | 0 ... **100 %** | APU output | replay identical; the owner's play test (the volume rows heard) | partly: no level measurement on FlatOut (FlatOut 2's: 50 % is -2.4 dB on average, the soft limiter compresses loud parts) |
+| Master Volume (`RECOMP_VOLUME`) | 0 ... **100 %** | APU output (`apu_output_safety`: volume, then a soft limiter with a -6 dBFS ceiling) | replay identical; the owner's play tests; level measured on 20 s of the audit route after the limiter (runs a2_base, a2_v50, 2026-12-18): 100 % RMS -16.1 dBFS, peak -6.7 dBFS; 50 % RMS -18.5 dBFS, peak -8.4 dBFS (-2.5 dB RMS instead of -6 dB: the limiter compresses loud parts at 100 %) | proven (the row does what it says). The limiter at 100 % is a suspect for the engine sound report (PORTING, "Engine sound review") |
 | Square Pixels (`FO1_SQUARE`, 2026-12-18) | Off, **On** | renderer surfaces (`nv2a_post.m`); on by default before the row existed | replay identical Off at 16:9; the picture effect measured on FlatOut 2 (the same renderer code: mean difference 1.23 at 16:9) | partly: no FlatOut shot |
 | Keyboard as Controller (`RECOMP_KEYBOARD`) | Off, **Without a controller**, Always | kit input | used in every route run (injected pad) | partly |
 
@@ -87,5 +89,8 @@ and sun flares, projected with the wide camera, are not squeezed.
   4:3 shape in the middle, the full-width bars at the top and bottom stay full width.
 - Movies at 16:9 (run wmov): the game presents no frames while a movie plays, so the movie is drawn in a 4:3 area with
   bars at the sides (86 % of the width on a 16:10 display), never stretched.
+- Later (2026-12-17/18): in a race the HUD goes to the screen's edges (`wideview.c`: the 2D queue grouped into
+  elements, left-third ones to the left edge, right-third ones to the right); menus stay a 4:3 panel. Race identical to
+  4:3 (run a1_w169b, 2,994 batches). Seen in play test 5 at Screen on a 16:10 display (README screenshots).
 - Not audited yet: Screen on a display narrower than 16:9, split screen, names and flares at the sides.
 

@@ -7,17 +7,19 @@ DMG holds no game code. Read [README.md](README.md), then [docs/PORTING-flatout.
 fix, evidence for every step) and the porting kit (https://github.com/sanyokkua/porting-kit): `docs/platforms/xbox.md`,
 `docs/migration.md`.
 
-## Status (0.1.0 in progress, 2026-12-18)
+## Status (FlatOut 0.1.0 release candidate, 2026-12-19; FlatOut 2 not released)
 
 | Area | FlatOut | FlatOut 2 |
 |---|---|---|
-| Boot, movies, menus, races, saves | work; 3 owner play tests | work; 2 owner races recorded and replayed |
+| Boot, movies, menus, races, saves | work; 5 owner play tests (2026-12-17 to 2026-12-19) | work; 2 owner races recorded and replayed |
 | Game speed | step lock (30 fps) on by default; seeded races identical at 1x/4x and under a stall | the same |
 | Pause from the settings menu | the game's own pause menu | the same |
 | Settings rows | every row replay-proven (`docs/settings-audit.md`); Picture with edge HUD; no Detail Distance / Reflections (measured: nothing to show) | every row replay-proven (`docs/settings-audit-flatout2.md`); no Effects (own bloom), no Detail Distance / Reflections |
 | 60 fps (Tweaks) | 100 % speed, race differs (in its help), off by default | the same |
 | Overlay | three zones (sections, rows, Exit/Close bar), LB/RB jumps; pointer only while the menu is open | shared |
 | Installer, DMG | multi-game (schema 2); headless install/rebuild/remove/stop checked | ready in the installer |
+| Sound | music and effects clean; **engine sound may be too loud or crackle** (play test 5, cause not found: `docs/PORTING-flatout.md`, "Engine sound review") | shared APU |
+| Release | 0.1.0 release candidate: docs, screenshots, notices; not tagged, not pushed (owner's OK needed) | not released |
 
 ## Layout
 
