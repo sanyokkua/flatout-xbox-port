@@ -1,15 +1,95 @@
 # FlatOut and FlatOut 2 (Xbox) for Mac
 
-**Work in progress. Not released.** Native Apple Silicon macOS versions of *FlatOut* (Xbox, 2005) and *FlatOut 2*
-(Xbox, 2006), made by static recompilation. You will need your own disc image; this repository holds no game code or
-data.
+*FlatOut* (Bugbear Entertainment, 2005), the original Xbox version, running natively on Apple Silicon Macs. *FlatOut 2*
+(2006) is in this repository too, but not released yet.
 
-## Status
+![A Career race in the forest at Picture "Screen": the race HUD at the screen's edges](docs/screenshots/flatout/race-forest.jpg)
+
+[Install](#install) · [Settings menu](#the-settings-menu) · [Performance](#performance) ·
+[Known issues](#known-issues-and-limits) · [How it works](#how-it-works) · [Build from source](#build-from-source) ·
+[Changelog](CHANGELOG.md)
+
+**FlatOut: version 0.1.0** (release candidate, 2026-12-19; not published yet). **FlatOut 2: not released**, work in
+progress in the same repository. Experimental, worked on when time allows; **not actively supported**. You need your own
+disc image; this repository holds no game code or data.
+
+## Contents
+
+- [The game](#the-game)
+- [This port](#this-port)
+- [Screenshots](#screenshots)
+- [What you need](#what-you-need)
+- [Install](#install)
+- [Play](#play): [controls](#controls), [the settings menu](#the-settings-menu), [saving and quitting](#saving-and-quitting)
+- [Performance](#performance)
+- [Your files](#your-files)
+- [Known issues and limits](#known-issues-and-limits)
+- [How it works](#how-it-works) and [architecture](#architecture)
+- [Build from source](#build-from-source)
+- [Documentation](#documentation)
+- [Thanks](#thanks), [license](#license), [legal notice](#legal-notice)
+
+## The game
+
+*FlatOut* is a demolition racing game: old cars on dirt, gravel and tarmac tracks, where barrels, fences, tyre stacks
+and the other cars break apart and stay on the road, and a hard enough crash throws the driver out through the
+windscreen. The Career takes you through three classes of races, earning money for new cars and upgrades. Between the
+races there are the bonus events, where the driver is the projectile: long jump, high jump and more.
+
+## This port
+
+The game's own program, translated from the Xbox's x86 code into C and compiled for your Mac. **It is not an emulator:**
+there is no virtual Xbox. The game runs as a normal Mac app, with the disc's own cars, tracks, music and movies. You bring
+your own disc image; the installer builds the game on your Mac.
+
+On top of the original it adds what makes it play well on a Mac:
+
+- **The Xbox's own speed and physics**: the game's timers follow its own frames at the Xbox's 30 frames a second, so a
+  race is the same on every Mac and at every setting (checked race step by race step). 60 fps is an optional tweak (it
+  keeps the speed but changes the race a little: random events come out differently).
+- **A sharper, wider picture**: 4:3, 16:9 or your screen's own shape (up to 16:9) with the race HUD at the screen's
+  edges, up to 8x the Xbox's resolution, anti-aliasing, 16x texture filtering, a choice of gamma and an optional bloom.
+- **A settings menu over the game**, opened with Back + Start or F1; in a race it pauses the game on its own pause menu.
+  Every setting changes at once, with help on each.
+- **Controllers and keyboard**: any controller macOS knows; the keyboard, with keys you can change.
+- **An installer app** that checks your disc, builds the game and can rebuild or remove it later, keeping your saves.
+  The same installer installs FlatOut 2 once that is released.
+
+Status of FlatOut, on an M1 Pro with macOS 27 and a controller (the owner played these, five rounds, 2026-12-17 to
+2026-12-19):
+
+| Area | Status |
+|---|---|
+| Boot, intro movies, menus, profiles | work |
+| Career races, bonus events (long jump), the car dealer and garage | work, at 30 and at 60 fps |
+| Saves (profiles, options, Career money after a race) | work |
+| Sound: music, effects, Options > Audio volumes | work. The engine sound may be too loud or crackle: see [Known issues](#known-issues-and-limits) |
+| Picture 16:9 and Screen | race HUD at the screen's edges, menus in their 4:3 shape |
+| Settings menu | every row checked in the running game: [docs/settings-audit.md](docs/settings-audit.md) |
+| Installer | install, Stop, Rebuild and Remove checked headless from the DMG; the owner installed from the DMG for play test 4 |
 
 | Game | State |
 |---|---|
-| FlatOut (Xbox, USA) | playable: intro movies, menus, Career races, saves; races at the Xbox's speed (step lock); settings menu with pause; 60 fps tweak. Three owner play tests (2026-12-17) |
-| FlatOut 2 (Xbox, USA/Europe) | playable: intro movies, menus, races, saves; races at the Xbox's speed (step lock); settings menu with pause; 60 fps tweak. Two owner races, recorded and replayed (2026-12-17) |
+| FlatOut (Xbox, USA) | **0.1.0**, release candidate |
+| FlatOut 2 (Xbox, USA/Europe) | not released: playable (intro movies, menus, races, saves, the settings menu, 60 fps tweak); owner play tests go on ([docs/PORTING-flatout2.md](docs/PORTING-flatout2.md)) |
+
+Only the **USA Xbox disc** of FlatOut works. Only Apple Silicon Macs.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![The title screen](docs/screenshots/flatout/title.jpg) | ![The car dealer](docs/screenshots/flatout/car-dealer.jpg) |
+| The title screen | Career: the car dealer |
+| ![Race start on a sunset circuit](docs/screenshots/flatout/race-start.jpg) | ![A crash into a yellow car](docs/screenshots/flatout/crash.jpg) |
+| A race start, the race HUD at the screen's edges | Crashes leave their marks |
+| ![Long jump: the driver flying past the 70 m board](docs/screenshots/flatout/ragdoll.jpg) | ![FINISH!](docs/screenshots/flatout/finish.jpg) |
+| Bonus event: the long jump | Over the line |
+| ![The settings menu, Graphics](docs/screenshots/flatout/settings-graphics.jpg) | ![Racing in the forest](docs/screenshots/flatout/race-forest.jpg) |
+| The settings menu over the title screen | Lap 2 of 4, in first place |
+
+Taken from the owner's play-test recording (2026-12-19) on an M1 Pro: full screen on its 16:10 display, Picture
+"Screen", Resolution Scale 6x, Anti-Aliasing on, 16x filtering, Show FPS on (bottom right), 60 fps tweak on.
 
 ## What you need
 
@@ -18,18 +98,19 @@ data.
 | Mac | Apple Silicon (M1 or newer). Intel Macs are not supported |
 | macOS | 15 (Sequoia) or newer |
 | Apple's Command Line Tools | needed to build the game on your Mac; the installer checks and tells you how to get them (`xcode-select --install`). Xcode itself is not needed |
-| Disk space | FlatOut: about 1.4 GB after install (its files are 1.3 GB). FlatOut 2: about 2.3 GB (its files are 2.2 GB). About 3.5 GB free while installing |
-| Memory | 8 GB is enough: in a race the game uses about 0.25 GB, plus 0.35 to 0.6 GB of graphics memory depending on the Resolution Scale (Apple Silicon shares one memory; [Performance](#performance)) |
-| The games | your own disc image (ISO) of the **USA Xbox release** of *FlatOut*, or of the **USA/Europe Xbox release** of *FlatOut 2* (one disc, five languages). Nothing of either game is included |
+| Disk space | FlatOut: about 1.4 GB after install (its files are 1.3 GB). About 3.5 GB free while installing |
+| Memory | 8 GB is enough: in a race the game process peaks at 0.27 to 0.30 GB (1x to 4x) and 0.41 GB (8x with 60 fps), plus 0.34 to 0.58 GB of graphics memory depending on the Resolution Scale (Apple Silicon shares one memory; [Performance](#performance)) |
+| The game | your own disc image (ISO) of the **USA Xbox release** of *FlatOut*. Nothing of the game is included |
 
 ## Install
 
-No release yet. When there is one:
+The 0.1.0 DMG is not published yet. When it is:
 
 1. Open the DMG and drag **FlatOut Installer** to Applications. It isn't notarized by Apple: the first time, macOS
    refuses; go to **System Settings > Privacy & Security**, click **Open Anyway** and confirm.
 2. **Drop your disc image** on the window, or click Choose. The installer reads it and says which game it is before
-   anything is written. One installer serves both games of this repository; other games and editions are refused.
+   anything is written. One installer serves both games of this repository (FlatOut 2 once it is released); other
+   games and editions are refused.
 3. **Check where it goes** (the app to Applications; game files, saves and logs to
    `~/Library/Application Support/FlatOut/` or `.../FlatOut 2/`), then press **Install**. It copies the game's files, translates the game's
    program to C, compiles it and builds the app: about 2 minutes on an M1 Pro. You can stop at any time; it removes what
@@ -106,7 +187,7 @@ The game saves the way it always did, in its menus (profiles, Career). To quit, 
 
 ## Performance
 
-Measured on a MacBook Pro M1 Pro (32 GB), 2026-12-17, in a race (Bay Amateur Run, seeded, the throttle held), nothing
+FlatOut, measured on a MacBook Pro M1 Pro (32 GB), 2026-12-17, in a race (Bay Amateur Run, seeded, the throttle held), nothing
 else running:
 
 | Setting | Frames | GPU time per frame | Graphics memory | Game speed |
@@ -119,7 +200,7 @@ else running:
 | 60 fps, 4x | 59.5 fps, p99 24.9 ms | | | 99.3 % |
 | 60 fps, 8x | 58.4 fps, p95 29.1 ms | | | 96.8 % |
 
-FlatOut 2, the same Mac, 2026-12-18, in a race (Pinegrove, seeded, the throttle held; the game lock held, nothing else
+FlatOut 2 (not released), the same Mac, 2026-12-18, in a race (Pinegrove, seeded, the throttle held; the game lock held, nothing else
 running; about 60 s of race per row):
 
 | Setting | Frames | Peak memory (process) | Game speed |
@@ -136,34 +217,9 @@ running; about 60 s of race per row):
   the picture. Choose a lower Resolution Scale if the FPS counter shows less than 30 (or 60 with the 60 fps tweak; on
   an M1 Pro 60 fps holds at 2x and nearly at 4x in both games; at 8x FlatOut 2 runs at 86 % speed).
 - Each scale gives exactly the same race (checked frame by frame).
-- The game process itself peaks at about 0.25 to 0.29 GB of memory. Install: 2 minutes 8 seconds.
+- The game process itself peaks at 0.27 to 0.30 GB of memory in FlatOut at 1x to 4x, 0.41 GB at 8x with 60 fps (bench
+  runs, 2026-12-17), and 0.26 to 0.34 GB in FlatOut 2. Install: 2 minutes 8 seconds.
 - Older Macs (M1, M2 without Pro) and external displays were not measured.
-
-## Known issues and limits
-
-- **16:9 and Screen.** The Xbox versions draw 4:3 (FlatOut 2's own 16:9 mode cuts the top and bottom, so it is not
-  used); this port widens the view at the sides, moves the race HUD to the screen's edges and keeps menus, the pause
-  menu and results in a 4:3 panel in the middle. Races come out exactly as at 4:3. In FlatOut, particles (dust, sparks)
-  at the wide sides are not drawn: drawing them would change the race. Movies stay 4:3. Split screen at 16:9 is not
-  checked.
-- **60 fps changes the race a little** (both games). The cars drive the same (the games' own 10 ms physics steps), but
-  the games draw some random numbers once a picture, so crashes, debris and the other cars' race come out differently
-  than at the Xbox's 30. Off by default.
-- **FlatOut 2 cars can look very bright on their sunny side.** The car paint adds the track's own sun-light map on top
-  of the reflection; the port draws it as the game sets it (checked against xemu's code, not yet against a real Xbox).
-- **The loading bar looks broken.** The game moves it by time towards an estimated total, not by what is loaded; the
-  Mac loads much faster than the Xbox, so the bar jumps and the screen closes before it fills. It shows a gap at its
-  left end too. Cosmetic only.
-- **FlatOut 2's settings-menu control names** are FlatOut's; its own controls screen was not compared.
-- **Owner play tests (2026-12-17/18):** FlatOut four rounds with a pad (menus, Career races, settings, 60 fps, sound,
-  Options, the three-part menu, the hidden pointer); FlatOut 2 two recorded races and a DMG play test (races, a stunt).
-  The FlatOut 2 fixes from play test 4 (gender outline, menus after a stunt, race-load hang) are checked by scripted
-  runs, not yet by the owner.
-- **FlatOut 2 may hang at a race's loading screen** after stunts (seen once in play test 4). A likely cause is fixed, but
-  the hang depends on timing and did not come back in scripted runs, so it is not proven fixed. Quit with Cmd+Q.
-- **No release yet.** The DMG builds and installs both games (window and headless).
-- Only the USA FlatOut disc and the USA/Europe FlatOut 2 disc.
-
 ## Your files
 
 Everything is in `~/Library/Application Support/FlatOut/` and `~/Library/Application Support/FlatOut 2/` (`game/`,
@@ -178,16 +234,101 @@ Everything is in `~/Library/Application Support/FlatOut/` and `~/Library/Applica
 | `cache/` | the shader cache |
 | `logs/` | the game's log and the installer's logs |
 
+## Known issues and limits
+
+- **The engine sound may be too loud or crackle** (owner, play test 5, 2026-12-19; music and other sounds are clean).
+  Not solved: the cause is not found yet. What was checked and what is suspected, with the evidence:
+  [docs/PORTING-flatout.md](docs/PORTING-flatout.md), "Engine sound review". In short: every FlatOut sound effect
+  (engines included) is a 3D sound, music is not, and this port's stand-in for the Xbox's audio DSP folds the 3D
+  submixes and the reverb send into stereo as dry sound, then two soft limiters bend loud parts. One small fault of the
+  sound chip was fixed on the way (a looping sound could skip its last sample each lap); it is not expected to be this
+  one. If you hear it, try a lower Master Volume (70 %) and tell us whether it changes.
+- **One frame with a black triangle** was seen once, in the owner's recording, at a race start on a sunset circuit
+  (race clock 0:05.11, 16:9, 6x): a large black wedge over the top-left of the picture for a single frame. Not
+  reproduced or explained yet.
+- **16:9 and Screen.** The Xbox version draws 4:3; this port widens the view at the sides, moves the race HUD to the
+  screen's edges and keeps menus, the pause menu and results in a 4:3 panel in the middle. Races come out exactly as at
+  4:3. Particles (dust, sparks) at the wide sides are not drawn: drawing them would change the race. Movies stay 4:3.
+  Split screen at 16:9 is not checked.
+- **60 fps changes the race a little.** The cars drive the same (the game's own 10 ms physics steps), but the game draws
+  some random numbers once a picture, so crashes, debris and the other cars' race come out differently than at the
+  Xbox's 30. Off by default.
+- **The loading bar looks broken.** The game moves it by time towards an estimated total, not by what is loaded; the
+  Mac loads much faster than the Xbox, so the bar jumps and the screen closes before it fills. It shows a gap at its
+  left end too. Cosmetic only.
+- **Only the USA FlatOut disc.** Multiplayer (split screen, system link, online) was not tested.
+- **FlatOut 2 is not released.** Its own known issues are in [docs/PORTING-flatout2.md](docs/PORTING-flatout2.md).
+
 ## How it works
 
-xboxrecomp's translator reads the game's `default.xbe` and writes its functions as C; Apple's compiler builds them for
-ARM. A runtime stands in for the Xbox (kernel, NV2A graphics, audio, USB pad); this project's Metal renderer draws the
-game's graphics commands. The game's timers follow its own frames at the Xbox's 30 fps (the step lock), so a race is the
-same on every Mac and at every setting. Details: [docs/PORTING-flatout.md](docs/PORTING-flatout.md),
-[docs/PORTING-flatout2.md](docs/PORTING-flatout2.md).
+The Xbox runs the game's program, an x86 file called `default.xbe`, on an Intel CPU with Microsoft's kernel, an NVIDIA
+graphics chip and an NVIDIA audio chip. A Mac has none of these, so:
 
-One repository holds both games: the engine (`engine/`), the settings menu (`overlay/`) and the installer
-(`installer/`) are shared; each game has its own folder under `games/` (hooks, settings table, step lock, tests).
+- **The program is translated once, on your Mac.** xboxrecomp's translator reads `default.xbe`, finds FlatOut's 10,047
+  functions and writes each as C. Apple's compiler turns that C into ARM code. The download holds none of the game.
+- **A runtime stands in for the Xbox.** What the game asks of the Xbox's kernel (threads, files, saves, timers) is done
+  with macOS. The memory layout is the Xbox's own, so the game's pointers work unchanged.
+- **Graphics:** the game still writes the Xbox graphics chip's command lists. The runtime reads them and this project's
+  Metal renderer draws them on your Mac's GPU at a higher resolution, with the picture effects on top.
+- **The game clock (step lock):** the game's timers get the Xbox's frame time (two vblanks, 1001/30 ms) for each frame
+  the game makes, so a race is the same on every Mac and at every setting.
+- **Sound:** the Xbox's audio chip is emulated (xemu's code) and played through SDL.
+- **Hand-written parts:** a few dozen functions are replaced or wrapped by hand (`games/flatout/hooks.c`, `view.c`,
+  `pause.c`): the wide view and race HUD, the pause from the settings menu, the step lock, the XDK library functions that
+  need the Mac (`engine/src/xdk/`), and places where a straight translation doesn't work.
+
+### Architecture
+
+From your disc to the app (once, when you install):
+
+```mermaid
+flowchart LR
+    ISO["your disc image<br/>(FlatOut, Xbox, USA)"] -->|"read-only check"| GAME["the disc's files<br/>Application Support"]
+    GAME -->|"default.xbe"| LIFT["xboxrecomp's translator<br/>(Python + Capstone)"]
+    LIFT --> C["the game's code as C"]
+    C --> CLANG["clang<br/>(Command Line Tools)"]
+    KIT["installer kit: the runtime, the Mac host,<br/>the game's hooks and the settings menu, compiled; SDL"] --> CLANG
+    CLANG --> APP["FlatOut.app"]
+```
+
+While you play:
+
+```mermaid
+flowchart TB
+    subgraph mac["Mac host (engine/src/apple, overlay/)"]
+        EV["main thread: window, keyboard,<br/>controllers (SDL)"]
+        MENU["settings menu (overlay/)"]
+        PLAYER["player folder, settings.ini"]
+    end
+    subgraph game["the game (translated to C)"]
+        CODE["the game's functions<br/>+ hand-written hooks (games/flatout)"]
+    end
+    subgraph runtime["Xbox runtime (engine/xboxrecomp)"]
+        KRN["kernel: threads, files, saves, timers"]
+        LOCK["step lock (engine/src/common)"]
+        PAD["controller (USB pad)"]
+        APU["audio chip (from xemu)"]
+        PB["graphics command lists"]
+    end
+    EV --> PAD --> CODE
+    EV -->|"Back+Start, F1"| MENU
+    CODE --> KRN
+    LOCK --> CODE
+    CODE --> APU --> OUT["SDL sound"]
+    CODE --> PB --> MTL["Metal renderer<br/>+ picture effects"]
+    MENU -->|"drawn over the frame"| MTL
+    MTL --> SCREEN["your screen"]
+```
+
+| Folder | What |
+|---|---|
+| `engine/` | shared by both games: the runtime and translator (`xboxrecomp/`), the Mac host (`src/apple/`), boot, pad and step lock (`src/common/`), the XDK library hooks (`src/xdk/`). It names no game |
+| `games/flatout/`, `games/flatout2/` | one folder per game: hooks, wide view, pause, settings table, seeds, game facts (`game.json`) |
+| `overlay/` | the porting kit's settings menu (Dear ImGui and the Roboto font) |
+| `installer/`, `mac/` | the installer app (both games), its disc probe and the scripts it runs on your Mac (copy, build, icon, app) |
+| `tools/` | for developers: dependencies, release build, boot check, benchmarks, race recording, the DMG, the publish check |
+| `tests/` | the DMG holds no game code or data; the shared engine names no game |
+| `docs/` | how each game was ported, the settings proofs, screenshots |
 
 ## Build from source
 
@@ -217,21 +358,26 @@ list: [AGENTS.md](AGENTS.md) and [docs/PORTING-flatout.md](docs/PORTING-flatout.
 | Document | What |
 |---|---|
 | [CHANGELOG.md](CHANGELOG.md) | changes per version |
-| [docs/PORTING-flatout.md](docs/PORTING-flatout.md) | how FlatOut was ported: each problem, its cause, the fix and the evidence; licence blockers |
-| [docs/PORTING-flatout2.md](docs/PORTING-flatout2.md) | the same for FlatOut 2 |
+| [docs/PORTING-flatout.md](docs/PORTING-flatout.md) | how FlatOut was ported: each problem, its cause, the fix and the evidence; the engine sound review; licence blockers |
+| [docs/PORTING-flatout2.md](docs/PORTING-flatout2.md) | the same for FlatOut 2 (not released) |
 | [docs/settings-audit.md](docs/settings-audit.md), [docs/settings-audit-flatout2.md](docs/settings-audit-flatout2.md) | how each setting was proven in the running game |
+| [docs/screenshots/flatout/](docs/screenshots/flatout/) | the screenshots above |
 | [AGENTS.md](AGENTS.md) | for developers and coding agents working on this repository |
-| [porting kit](https://github.com/sanyokkua/porting-kit) | the method, the installer and settings-menu templates, the lessons |
+| [porting kit](https://github.com/sanyokkua/porting-kit) | the method, the installer and settings-menu templates, and the lessons from this and the other ports |
 
 ## Thanks
+
+To everyone whose work this is built on:
 
 | Project | Author | What it gives this port | License |
 |---|---|---|---|
 | [xboxrecomp](https://github.com/sp00nznet/xboxrecomp) | sp00nz | the Xbox translator and runtime | MIT |
-| [nfsu1-sw](https://github.com/antoxa2584x/nfsu1-sw) | antoxa2584x | lifter and runtime fixes that remain in the shared engine | no license file; used with credit under GPL-3.0-or-later |
-| [nfsu2-ios](https://github.com/myUdav4iik/nfsu2-ios) | myUdav4iik | generic engine changes that remain in `engine/xboxrecomp` | no license file; as above |
+| [nfsu1-sw](https://github.com/antoxa2584x/nfsu1-sw) | antoxa2584x (Anton Artemov) | how an Xbox game is translated, and the lifter and runtime fixes that remain in the shared engine (the kernel and timing code are rewritten and ours) | no license file; used with credit under this project's GPL-3.0-or-later |
+| [nfsu2-ios](https://github.com/myUdav4iik/nfsu2-ios) | myUdav4iik | generic engine changes in `engine/xboxrecomp`, as far as they remain (the renderer and Mac host here are written from scratch) | no license file; as above |
+| [nfsu1-android](https://github.com/cherepavel/nfsu1-android) | cherepavel | ideas behind runtime fixes in the shared engine (our code is written from descriptions) | GPL-3.0-or-later |
 | [flatout2-sw](https://github.com/antoxa2584x/flatout2-sw) | antoxa2584x | facts on where FlatOut 2 needed work (no code taken) | MIT |
 | [xemu](https://github.com/xemu-project/xemu) | xemu team | the audio chip in xboxrecomp | LGPL-2.1-or-later |
+| [reUndr-ps5](https://github.com/bystritskiy/reUndr-ps5) | bystritskiy | the idea of the disc check by the executable's section digests | MIT |
 | [Dear ImGui](https://github.com/ocornut/imgui) | Omar Cornut | draws the settings menu | MIT |
 | [Roboto](https://fonts.google.com/specimen/Roboto) | Google | the settings menu's font | Apache-2.0 |
 | [Capstone](https://github.com/capstone-engine/capstone) | Capstone team | reads the x86 code for the translator | BSD-3-Clause |
@@ -242,11 +388,17 @@ Other ports in this series: [NFS Underground](https://github.com/sanyokkua/nfsu-
 
 ## License
 
-GPL-3.0-or-later as a whole ([LICENSE](LICENSE), [NOTICE](NOTICE)); files written for this project are MIT. Details in
+GPL-3.0-or-later as a whole ([LICENSE](LICENSE), [NOTICE](NOTICE)). The installer, the settings menu, the game folders and
+the parts of `engine/` written for this project (named in [NOTICE](NOTICE)) are MIT. The files of nfsu1-sw and nfsu2-ios
+that remain keep their authorship and have no license file upstream; [docs/PORTING-flatout.md](docs/PORTING-flatout.md)
+("GPL and licence blockers") lists them. **If you reuse this code, keep the credit to those projects and their links.**
+xboxrecomp's xemu parts stay under the LGPL-2.1: the installer links them on your Mac, so they can be relinked with your
+own versions. The license texts are in [LICENSES/](LICENSES/) and in the installer; details in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Legal notice
 
 Unofficial fan project, not affiliated with or endorsed by Bugbear Entertainment, Empire Interactive, Vivendi or
-Microsoft. *FlatOut* and *FlatOut 2* are trademarks of their owners; Xbox is a trademark of Microsoft. This repository contains no game
-code and no game data.
+Microsoft. *FlatOut* and *FlatOut 2* are trademarks of their owners; Xbox is a trademark of Microsoft. This repository and
+its releases contain no game code and no game data: you need your own legally obtained copy of the game, and the game is
+built from it on your own Mac.
