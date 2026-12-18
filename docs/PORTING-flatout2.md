@@ -311,6 +311,18 @@ two-sided colours, NaN colour clamps) do not touch this draw's brightness. SZ_A8
 bright side is the game's own lighting (its track data also sets `MaxOverBrighting` for its glow), and the port keeps
 it. Not proven against a real Xbox or xemu picture; a side-by-side from either at the same place would settle it.
 
+**Owner race 2 no longer replays exactly (open, 2026-12-19).** On the current build the replay matches the recording
+to batch 623, then the twister index runs ahead (114 more draws) and car positions part at batch 671; two replays agree
+with each other. The replay of 2026-12-18 18:45 matched all 11,540 batches. Ruled out by rebuilding and replaying: the
+wide-view and step-lock changes of play test 5 (old files: same divergence), the render-target retirement (off: same),
+the recompiler (its output now equals the output of the recompiler before play test 4's fixes in the files that
+changed). The replay log shows 166 s without a present at boot (the intro movies played through; the step lock then
+followed real time, +9,955 vblanks), so the menu path before the race is not the recorded one; the race's seed is the
+same, and something carried from the menus (a likely candidate: the song chosen) draws from the twister about 20 s in.
+Seeded races (no menu timing) are unaffected: 16:9 against 4:3 identical over 1,447 batches (runs w169l, cb_c1).
+Next: make the pad replay skip the movies at the recorded points (by host frame while no present is made), then replay
+again.
+
 ## Two games installed side by side (2026-12-18)
 
 From the DMG (`FlatOut-0.1.0.dmg`, both games ready), headless, throwaway HOME:
