@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.1.0 (in progress, not released)
+## 0.1.0: FlatOut (release candidate, 2026-12-19; not tagged or published yet)
+
+The first release is FlatOut alone. FlatOut 2 is in the same repository and installer code but not released (see
+"Unreleased" below).
 
 ### FlatOut
 - Boots to the title menu with the intro movies (video overlay, real-speed audio), menus, profiles, the car dealer and
@@ -27,8 +30,31 @@
 - Runtime and lifter fixes found on the way (all with tests): cpuid, fcmov, NaN compares, lahf after fcomi, flag joins of
   different widths, lock xadd, jump tables with a null slot 0, viewport transform constants, the colour clear value in
   16-bit surfaces, the movie overlay, thread exit codes, setjmp slots, small commits on 16 KB pages, the APU clock gap.
+- Shared fixes found while porting FlatOut 2 are in FlatOut too. The relift with the recompiler fixes (a zero-flag join
+  that read a register after it was overwritten, `fprem` status, `fxtract`) left FlatOut's seeded race identical over
+  3,009 race batches. The later shared fixes (render targets whose memory the game reuses, per-thread interrupt level,
+  the wide view joining a 2D widget's pieces) are in the FlatOut build as well.
+- Sound chip: a looping sound played its last sample on every lap only when the loop length fit the read blocks; a loop
+  32k+1 samples long lost one sample each lap (`engine/tests/test_apu_loop_end.c`). Not expected to be the engine sound
+  below; unverified in the game.
+- Known issue: the engine sound may be too loud or crackle (owner, play test 5); the cause is not found. Review,
+  suspects and evidence: `docs/PORTING-flatout.md`, "Engine sound review".
+- Five owner play tests (2026-12-17 to 2026-12-19); README screenshots from the last one.
 
-### FlatOut 2
+### Settings menu (both games)
+- Three parts with a frame on the active one: sections, the section's settings, the Exit Game / Close Menu buttons.
+  LB (Q) jumps to the sections, RB (E, Tab) to Exit / Close, Back goes one level up and then closes.
+- The mouse pointer is hidden over the game and shows only while the menu is open.
+
+### Repo
+- One repo for FlatOut and FlatOut 2: shared engine, per-game folders (`games/<id>/`), a multi-game installer
+  (`installer/installer.json` schema 2, the probe tells the games apart). Both games install side by side; Remove and
+  Rebuild act on one game only.
+- Shared settings rows (`games/common/engine_rows.inc`) and one settings-table test for every game.
+- The porting kit's newer installer texts and test fixes; `publish_check.sh` refuses game data files (`.bfs`, `.fsb`).
+
+## Unreleased: FlatOut 2 (work in progress)
+
 - Boots to the main menu with its four intro movies, menus, profiles, Career and races; saves work.
 - Lift fixes (with tests): a `push ecx; push edi` start counts as a function start; a lone `int3` is padding only when
   it lines up the next function on 16 bytes. 25 functions reached only through pointers, Lua tables or callbacks are
@@ -59,15 +85,3 @@
 - Interrupt level and "DPC running" are per-thread state (they were read as memory): the sound library raised and
   lowered the level wrongly inside interrupt routines. Two more branches that compiled as never taken are fixed. The
   race-load hang after stunts did not come back in scripted runs; not proven fixed.
-
-### Settings menu (both games)
-- Three parts with a frame on the active one: sections, the section's settings, the Exit Game / Close Menu buttons.
-  LB (Q) jumps to the sections, RB (E, Tab) to Exit / Close, Back goes one level up and then closes.
-- The mouse pointer is hidden over the game and shows only while the menu is open.
-
-### Repo
-- One repo for FlatOut and FlatOut 2: shared engine, per-game folders (`games/<id>/`), a multi-game installer
-  (`installer/installer.json` schema 2, the probe tells the games apart). Both games install side by side; Remove and
-  Rebuild act on one game only.
-- Shared settings rows (`games/common/engine_rows.inc`) and one settings-table test for every game.
-- The porting kit's newer installer texts and test fixes; `publish_check.sh` refuses game data files (`.bfs`, `.fsb`).
