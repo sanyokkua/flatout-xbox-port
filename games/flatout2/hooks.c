@@ -296,6 +296,7 @@ void sub_001E2480(void)
     wv_frustum(ret, f);
 }
 
+
 extern void sub_001B7400_gen(void);
 void sub_001B7400(void)
 {
@@ -308,6 +309,26 @@ void sub_001B73B0(void)
 {
     sub_001B73B0_gen();
     wv_quad();
+}
+
+/* The race map's road (a textured quad, data/global/map/map_*.tga) is drawn by 0xDE490 outside the 2D queue, from
+ * the race HUD (returning to 0xDEC1A): its left x and width (pointers in the first two arguments, 640-wide units) go
+ * where the queued car arrows go, and are given back after the draw. */
+extern void sub_000DE490_gen(void);
+void sub_000DE490(void)
+{
+    uint32_t pos = MEM32(esp + 4), size = MEM32(esp + 8);
+    float x = MEMF(pos), w = MEMF(size), x0 = x, x1 = x + w;
+    int moved = MEM32(esp) == 0x000DEC1Au && pos && size && wv_span(&x0, &x1);
+    if (moved) {
+        MEMF(pos) = x0;
+        MEMF(size) = x1 - x0;
+    }
+    sub_000DE490_gen();
+    if (moved) {
+        MEMF(pos) = x;
+        MEMF(size) = w;
+    }
 }
 
 extern void sub_0007EA80_gen(void);
@@ -333,3 +354,4 @@ void sub_001929E0(void)
     sub_001929E0_gen();
     wv_hold(0);
 }
+

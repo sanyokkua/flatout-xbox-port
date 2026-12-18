@@ -101,10 +101,23 @@ static Box quad_box(uint32_t q)
     return b;
 }
 
-static void place(uint32_t start, uint32_t from, uint32_t to, float x0, float x1, float s, int edges)
+/* The side of the wide picture an element of x0..x1 goes to: -1 left edge, 1 right edge, 0 the middle. */
+static int side_of(float x0, float x1, int edges)
 {
     float w = A->screen_w, c = (x0 + x1) / 2;
-    int side = !edges ? 0 : c < w / 3 ? -1 : c > 2 * w / 3 ? 1 : 0;
+    return !edges ? 0 : c < w / 3 ? -1 : c > 2 * w / 3 ? 1 : 0;
+}
+
+/* x narrowed by s towards its side (the element keeps its 4:3 shape). */
+static float move_x(float x, int side, float s)
+{
+    float w = A->screen_w;
+    return side < 0 ? x / s : side > 0 ? w - (w - x) / s : w / 2 + (x - w / 2) / s;
+}
+
+static void place(uint32_t start, uint32_t from, uint32_t to, float x0, float x1, float s, int edges)
+{
+    int side = side_of(x0, x1, edges);
     uint32_t k;
     int i;
     for (k = from; k < to; k++) {
@@ -113,10 +126,21 @@ static void place(uint32_t start, uint32_t from, uint32_t to, float x0, float x1
             continue;
         for (i = 0; i < 4; i++) {
             uint32_t a = q + 0x18u * i;
-            float x = MEMF(a);
-            MEMF(a) = side < 0 ? x / s : side > 0 ? w - (w - x) / s : w / 2 + (x - w / 2) / s;
+            MEMF(a) = move_x(MEMF(a), side, s);
         }
     }
+}
+
+int wv_span(float *x0, float *x1)
+{
+    float s = wv_wide();
+    int side;
+    if (s == 1.0f)
+        return 0;
+    side = side_of(*x0, *x1, A->hud_edges && A->hud_edges());
+    *x0 = move_x(*x0, side, s);
+    *x1 = move_x(*x1, side, s);
+    return 1;
 }
 
 void wv_flush(void)

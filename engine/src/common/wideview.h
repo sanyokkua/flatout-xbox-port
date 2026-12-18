@@ -44,6 +44,11 @@ void wv_quad(void);
  * menus all stay in the 4:3 middle. A quad spanning the whole width (fades, dimmers) stays full. */
 void wv_flush(void);
 
+/* A HUD element the title draws outside the 2D queue (e.g. a textured map quad), x0..x1 in screen_w units: moved as
+ * wv_flush moves a queued element (to its edge in a race HUD, else the 4:3 middle), keeping its 4:3 width. 0 at 4:3
+ * (nothing changed). */
+int wv_span(float *x0, float *x1);
+
 #ifdef __cplusplus
 }
 #endif
