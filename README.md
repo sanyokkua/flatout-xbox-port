@@ -153,9 +153,9 @@ running; about 60 s of race per row):
   Mac loads much faster than the Xbox, so the bar jumps and the screen closes before it fills. It shows a gap at its
   left end too. Cosmetic only.
 - **FlatOut 2's settings-menu control names** are FlatOut's; its own controls screen was not compared.
-- **Owner play tests (2026-12-17):** FlatOut three rounds with a pad (menus, Career races, settings, 60 fps, sound,
-  Options); FlatOut 2 two recorded races. The settings rows added after them (Square Pixels, the three-part menu, the
-  hidden pointer) have not been play-tested yet.
+- **Owner play tests (2026-12-17/18):** FlatOut four rounds with a pad (menus, Career races, settings, 60 fps, sound,
+  Options, the three-part menu, the hidden pointer); FlatOut 2 two recorded races and a DMG play test (races, a stunt).
+  The FlatOut 2 stunt hang and race-map fix from that test are checked by scripted runs, not yet by the owner.
 - **No release yet.** The DMG builds and installs both games (window and headless).
 - Only the USA FlatOut disc and the USA/Europe FlatOut 2 disc.
 

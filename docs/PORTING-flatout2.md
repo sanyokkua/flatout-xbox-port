@@ -194,6 +194,42 @@ The Tweaks row asks D3D for one vblank a present instead of the game's two (the 
 |---|---|---|
 | 2026-12-17 | race 1, recorded with `tools/record_race.sh` (screen recording) | no glitches seen, sound fine; the replay did not match (the race start fix above) |
 | 2026-12-17 | race 2 (Desert Oil Field, 4 laps), recorded and replayed | no glitches seen; the replay identical over 11,540 race batches. Sky and road felt over-bright: the screen curve (above) |
+| 2026-12-18 | DMG play test: races, menus, a stunt (screen recording) | graphics, sound and races fine; the stunt hung at the launch, and the race map's road sat beside its arrows: both fixed (section above) |
+
+## Owner play test 3 (2026-12-18): stunt hang and race map
+
+**Stunts hung at the launch.** Single Stunt, High Jump: the car rolled a little and the game froze (the tutorial's own
+demo jump froze too).
+
+- The hang was the physics broadphase (`0x1D60F0`) walking its sorted lists forever: one body had a NaN position, and
+  its quantized key (`cvttss2si` of NaN) broke the list order.
+- A value probe (a check in the lifted call macro and at every function entry, temporary) named the first call that left
+  the body's fields NaN, then walked back one function per run: body integrator `0x1CC050` → state record
+  `0x445E0` → keyframe blend `0x51D60` (slerp, the CRT `acos` was right) → keyframe decoder `0x59910` →
+  rotation decoder `0x45220`, where `w = -1 + 2 * field / 65535` came out as 511 and `sqrt(1 - w²)` as NaN.
+- The field held small negative numbers (-737) that the writer never stores (its `cmova` clamps to 0..65535; probe).
+  The values come back from a bit stream. **Cause (found with Codex):** the bit reader `0x1C6414` computes
+  `and ecx, 0x80000007` (a signed fix-up path ends in `inc ecx`), loads a buffer pointer into `ecx`, and only then
+  branches with `jne`. The two paths into that `jne` are different instructions on the same register, so the lifter
+  merged them into a zero-flag-only join, and that join re-read `ecx` at the branch: the pointer, never zero.
+  Byte-aligned reads took the unaligned path and lost the last byte of every 16-bit value.
+- **Fix:** the join reads the result saved where the flag was set (`_fa`), as every other condition does
+  (`lifter.py`, test `test_flag_join_dest_reload.py`, failed before the fix). Shared recompiler code: FlatOut was
+  relifted too.
+- Found on the way, also fixed with tests: `fprem`/`fprem1` did not write the x87 status (the CRT `fmod` loop could
+  run forever after a NaN compare), `fxtract` was dropped (one site in each game), `fscale` cast NaN exponents to int.
+- **Evidence:** High Jump with the fix (run man1): the tutorial demo jump, then two rounds launched by hand; the driver
+  flies, lands as a ragdoll, the round results show, no `[PB]` trap and no IRQL warning in the log. Before: hung at
+  the launch every time (owner play test, runs np1–np4, sn).
+- **Races unchanged:** the owner's race 2 replayed on the fixed build is identical over all 11,540 race batches (cars,
+  clock, twister; `owner-race2-zf`). FlatOut, relifted with the same fixes: the seeded audit race identical to its
+  baseline over 3,009 batches (`a1_zf` against `a1_base`).
+
+**Race map road beside its arrows at 16:9 / Screen.** The car arrows are queued 2D quads and moved to the left edge with
+the HUD; the road under them is a textured quad drawn by `0xDE490` from the race HUD (returning to `0xDEC1A`), outside
+the 2D queue, so it stayed where the 4:3 layout put it. A hook moves its x and width the same way (`wv_span()` in the
+shared wide view) around the draw and puts them back. **Evidence:** seeded races at Screen (run map2) and 16:9 (run
+map169), race batch 700: the player arrow on the road line.
 
 ## Two games installed side by side (2026-12-18)
 

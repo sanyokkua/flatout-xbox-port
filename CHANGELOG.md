@@ -44,6 +44,11 @@
 - 60 fps (Tweaks, off by default): 100 % speed, the race differs from 30 (stated in its help).
 - Settings audit: every row replay-proven identical (`docs/settings-audit-flatout2.md`); no Effects row (the game draws
   its own bloom), no Detail Distance or Reflections rows (nothing to show).
+- Stunts no longer hang at the launch: a recompiler bug in the game's bit-stream reader (a zero-flag test read a
+  register after it was overwritten) lost a byte of each replayed value, a rotation became NaN and the physics looped
+  forever. Fixed in the shared recompiler with a test; FlatOut is relifted with it too. Also fixed on the way: `fprem`
+  status, `fxtract`, `fscale` (x87).
+- The race map's road follows its arrows at 16:9 and Screen (it stayed in the 4:3 place).
 
 ### Settings menu (both games)
 - Three parts with a frame on the active one: sections, the section's settings, the Exit Game / Close Menu buttons.
