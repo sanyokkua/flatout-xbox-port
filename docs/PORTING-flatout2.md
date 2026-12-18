@@ -194,3 +194,18 @@ The Tweaks row asks D3D for one vblank a present instead of the game's two (the 
 |---|---|---|
 | 2026-12-17 | race 1, recorded with `tools/record_race.sh` (screen recording) | no glitches seen, sound fine; the replay did not match (the race start fix above) |
 | 2026-12-17 | race 2 (Desert Oil Field, 4 laps), recorded and replayed | no glitches seen; the replay identical over 11,540 race batches. Sky and road felt over-bright: the screen curve (above) |
+
+## Two games installed side by side (2026-12-18)
+
+From the DMG (`FlatOut-0.1.0.dmg`, both games ready), headless, throwaway HOME:
+
+- FlatOut installed in 138 s, FlatOut 2 in 168 s, each to its own app and folder.
+- Rebuild of FlatOut 2 left FlatOut's files unchanged and kept FlatOut 2's saves. Rebuild of FlatOut, and Remove of
+  FlatOut with its saves, left FlatOut 2's folder and app byte-identical (103 files, SHA-1 lists compared).
+- Remove of FlatOut 2 with "delete saves" deleted its saves only; FlatOut's saves stayed.
+- Stop after the copy step rolled back: no app, only the install log left.
+- Refused with a message: the NFS Underground disc (`wrong_game`), a truncated FlatOut image (`unreadable`), and
+  `FLATOUT_GAME=flatout2` with the FlatOut disc.
+- The installed FlatOut 2 app started and ran 20 s without errors.
+
+The window install by hand is the owner's play test.
