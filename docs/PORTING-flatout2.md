@@ -299,6 +299,18 @@ on the driver. Races: FlatOut 2 seeded race at 16:9 identical to 4:3 in car posi
 (597 batches; a heap address in the car hash moved by 0x1000); FlatOut seeded race at 16:9 identical to 4:3 (run
 a1_w169b, 2,994 batches).
 
+**Cars bright in the sun (play test 5): no renderer fault found.** A blue car read nearly white on its sunny side.
+With all cube maps off (`RECOMP_VK_CUBE=0`) the cars are much darker, so the light comes through the paint's cube
+maps. The car body draw (traced with the debug skip file): stage 1 samples the track's 128 px environment cube
+(`data/tracks/.../cubemaps`, a static A8R8G8B8 texture), stage 3 a 128 px SZ_A8 cube whose alpha is a broad gradient
+(the sun's light), turned with the car by the vertex program (`oT3 = dp3` with constants 100..102). Six combiner
+stages: paint = (sun cube * C0 + diffuse) / 2 * C0 * C0.a * texture * 2, then the environment colour mixed in by the
+paint's alpha, plus specular * the environment's alpha. Codex compared the combiner and the vertex program with xemu
+(read-only review, two rounds): the math matches; the differences found (specular alpha forced to 1, flat shading,
+two-sided colours, NaN colour clamps) do not touch this draw's brightness. SZ_A8 reads (1, 1, 1, a) in xemu too. So the
+bright side is the game's own lighting (its track data also sets `MaxOverBrighting` for its glow), and the port keeps
+it. Not proven against a real Xbox or xemu picture; a side-by-side from either at the same place would settle it.
+
 ## Two games installed side by side (2026-12-18)
 
 From the DMG (`FlatOut-0.1.0.dmg`, both games ready), headless, throwaway HOME:
