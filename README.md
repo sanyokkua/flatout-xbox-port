@@ -149,6 +149,8 @@ running; about 60 s of race per row):
 - **60 fps changes the race a little** (both games). The cars drive the same (the games' own 10 ms physics steps), but
   the games draw some random numbers once a picture, so crashes, debris and the other cars' race come out differently
   than at the Xbox's 30. Off by default.
+- **FlatOut 2 cars can look very bright on their sunny side.** The car paint adds the track's own sun-light map on top
+  of the reflection; the port draws it as the game sets it (checked against xemu's code, not yet against a real Xbox).
 - **The loading bar looks broken.** The game moves it by time towards an estimated total, not by what is loaded; the
   Mac loads much faster than the Xbox, so the bar jumps and the screen closes before it fills. It shows a gap at its
   left end too. Cosmetic only.
