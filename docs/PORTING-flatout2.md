@@ -221,6 +221,11 @@ demo jump froze too).
 - **Evidence:** High Jump with the fix (run man1): the tutorial demo jump, then two rounds launched by hand; the driver
   flies, lands as a ragdoll, the round results show, no `[PB]` trap and no IRQL warning in the log. Before: hung at
   the launch every time (owner play test, runs np1–np4, sn).
+- **Codex review of the fixes (open, older lifter limits, not regressions):** a zero-count shift overwrites the saved
+  result although x86 keeps the flags; narrow `adc`/`sbb`/`add`/`sub` compute carry at 32 bits; `sahf` after `fprem`
+  does not pass C0 to CF (the CRT `fmod` reads only C2); `fxtract`/`fscale` work on doubles, not 80-bit values, and
+  report no exceptions; the map road and the arrows read the HUD timeout separately, so they can disagree for one frame
+  when it expires. The `fprem` quotient bits lost C1 past 2^53 and overflowed for huge quotients: fixed, with a test.
 - **Races unchanged:** the owner's race 2 replayed on the fixed build is identical over all 11,540 race batches (cars,
   clock, twister; `owner-race2-zf`). FlatOut, relifted with the same fixes: the seeded audit race identical to its
   baseline over 3,009 batches (`a1_zf` against `a1_base`).
