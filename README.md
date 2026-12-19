@@ -295,9 +295,9 @@ Everything is in `~/Library/Application Support/FlatOut/` and `~/Library/Applica
   that screen (there is no dashboard; until 2026-12-19 it closed the app). Split screen menus open; split-screen races
   were not played.
 - **Only the USA FlatOut disc and the USA/Europe FlatOut 2 disc.**
-- **FlatOut 2: after many stunts a race once hung at its loading screen** (owner, play test 4). Two causes were fixed
-  in the runtime (the interrupt level was read as memory) and the hang did not come back in scripted runs, but it
-  depends on timing, so it is not proven gone. If it happens, the game's log names the threads involved.
+- **FlatOut 2: after many stunts a race once hung at its loading screen** (owner, play test 4). Runtime faults found on
+  the way were fixed (the interrupt level was read as memory), but they are not proven to be its cause; the hang did not
+  come back in scripted runs, and it depends on timing. If it happens, the game's log names the threads involved.
 - **FlatOut 2: cars look very bright on their sunny side.** Checked against the game's own shader and lighting data:
   the port draws what the game asks for. Not compared with a real Xbox picture.
 
