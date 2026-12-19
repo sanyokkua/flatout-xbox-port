@@ -37,6 +37,11 @@ The first release is FlatOut alone. FlatOut 2 is in the same repository and inst
 - Sound chip: a looping sound played its last sample on every lap only when the loop length fit the read blocks; a loop
   32k+1 samples long lost one sample each lap (`engine/tests/test_apu_loop_end.c`). Not expected to be the engine sound
   below; unverified in the game.
+- From the NFS Underground backports (2026-12-19): the settings menu stops a held direction when Back, LB or RB
+  changes the zone; a refused dashboard launch marks its launch page "no launch data" (a zeroed page reads as a title
+  launch); `RECOMP_DASHBOARD_LAUNCH=exit` for a title that tears itself down before the hand-off (NFSU2; FlatOut keeps
+  the refusal); the lifter declares the carry for fcmov after an `add`; publish_check fails when it cannot list files.
+  FlatOut 2's Xbox Live check passes again on the new build (run live4).
 - Sound (both games): the stereo mix follows the Xbox's (no subwoofer channel, the reverb send not played dry, the 3D
   channels at the crosstalk filter's level); the output limiter is linear up to 80 % of full scale (was a -6 dBFS
   curve over everything); voice volume changes are smoothed over each audio frame; Hermite resampling. FlatOut's race
