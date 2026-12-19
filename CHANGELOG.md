@@ -48,7 +48,7 @@ release.
   curve over everything); voice volume changes are smoothed over each audio frame; Hermite resampling. FlatOut's race
   engines no longer fill the output to full scale. Races unchanged (seeded replays identical in both games). Heard by
   the owner on 2026-12-19. `docs/PORTING-flatout.md`, "Engine sound: cause and fix".
-- Five owner play tests (2026-12-17 to 2026-12-19); README screenshots from the last one.
+- Six owner play tests (2026-12-17 to 2026-12-19); README screenshots from the fifth.
 
 ### Settings menu (both games)
 - Three parts with a frame on the active one: sections, the section's settings, the Exit Game / Close Menu buttons.
