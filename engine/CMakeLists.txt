@@ -202,6 +202,12 @@ target_include_directories(test_apu_loop_end PRIVATE ${XBOXRECOMP_DIR}/src/apu $
 target_link_libraries(test_apu_loop_end PRIVATE xbox_apu m)
 add_test(NAME apu_loop_end COMMAND test_apu_loop_end)
 
+# The APU mix's limiter and interpolator (apu_mixmath.h).
+add_executable(test_apu_mixmath tests/test_apu_mixmath.c)
+target_include_directories(test_apu_mixmath PRIVATE ${XBOXRECOMP_DIR}/src/apu)
+target_link_libraries(test_apu_mixmath PRIVATE m)
+add_test(NAME apu_mixmath COMMAND test_apu_mixmath)
+
 # The step lock's pure arithmetic (engine/src/common/steplock_logic.h).
 add_executable(test_steplock_logic tests/test_steplock_logic.c)
 target_include_directories(test_steplock_logic PRIVATE src/common)
