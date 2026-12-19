@@ -63,7 +63,7 @@ Status of FlatOut, on an M1 Pro with macOS 27 and a controller (the owner played
 | Boot, intro movies, menus, profiles | work |
 | Career races, bonus events (long jump), the car dealer and garage | work, at 30 and at 60 fps |
 | Saves (profiles, options, Career money after a race) | work |
-| Sound: music, effects, Options > Audio volumes | work. The engine sound may be too loud or crackle: see [Known issues](#known-issues-and-limits) |
+| Sound: music, effects, Options > Audio volumes | work. The engine sound was fixed after play test 5 (not yet heard by the owner): see [Known issues](#known-issues-and-limits) |
 | Picture 16:9 and Screen | race HUD at the screen's edges, menus in their 4:3 shape |
 | Settings menu | every row checked in the running game: [docs/settings-audit.md](docs/settings-audit.md) |
 | Installer | install, Stop, Rebuild and Remove checked headless from the DMG; the owner installed from the DMG for play test 4 |
@@ -236,13 +236,15 @@ Everything is in `~/Library/Application Support/FlatOut/` and `~/Library/Applica
 
 ## Known issues and limits
 
-- **The engine sound may be too loud or crackle** (owner, play test 5, 2026-12-19; music and other sounds are clean).
-  Not solved: the cause is not found yet. What was checked and what is suspected, with the evidence:
-  [docs/PORTING-flatout.md](docs/PORTING-flatout.md), "Engine sound review". In short: every FlatOut sound effect
-  (engines included) is a 3D sound, music is not, and this port's stand-in for the Xbox's audio DSP folds the 3D
-  submixes and the reverb send into stereo as dry sound, then two soft limiters bend loud parts. One small fault of the
-  sound chip was fixed on the way (a looping sound could skip its last sample each lap); it is not expected to be this
-  one. If you hear it, try a lower Master Volume (70 %) and tell us whether it changes.
+- **Engine sound (fixed 2026-12-19, waiting for the owner's listening test).** The owner heard the engine too loud and
+  harsh at high revs. Cause: this port's stand-in for the Xbox's sound DSP mixed the 3D sound channels (the cars'
+  engines in a race), the subwoofer channel and the reverb send straight into the stereo output, where the Xbox's own
+  stereo mix drops the subwoofer channel, feeds the reverb send only to the reverb, and passes the 3D channels through
+  its crosstalk filter at a lower level. A race filled the output to full scale, and a -6 dBFS limiter then squashed
+  it. Now the mix follows the Xbox's, the limiter is linear up to 80 % of full scale, volume changes are smoothed over
+  each 0.7 ms audio frame and the resampler is smoother. The race itself is unchanged (seeded replays identical). The
+  sound is quieter than before overall (menus about 4 dB) and there is no reverb (the stand-in runs none). Details:
+  [docs/PORTING-flatout.md](docs/PORTING-flatout.md), "Engine sound: cause and fix".
 - **One frame with a black triangle** was seen once, in the owner's recording, at a race start on a sunset circuit
   (race clock 0:05.11, 16:9, 6x): a large black wedge over the top-left of the picture for a single frame. Not
   reproduced or explained yet.
@@ -358,7 +360,7 @@ list: [AGENTS.md](AGENTS.md) and [docs/PORTING-flatout.md](docs/PORTING-flatout.
 | Document | What |
 |---|---|
 | [CHANGELOG.md](CHANGELOG.md) | changes per version |
-| [docs/PORTING-flatout.md](docs/PORTING-flatout.md) | how FlatOut was ported: each problem, its cause, the fix and the evidence; the engine sound review; licence blockers |
+| [docs/PORTING-flatout.md](docs/PORTING-flatout.md) | how FlatOut was ported: each problem, its cause, the fix and the evidence; the engine sound review and fix; licence blockers |
 | [docs/PORTING-flatout2.md](docs/PORTING-flatout2.md) | the same for FlatOut 2 (not released) |
 | [docs/settings-audit.md](docs/settings-audit.md), [docs/settings-audit-flatout2.md](docs/settings-audit-flatout2.md) | how each setting was proven in the running game |
 | [docs/screenshots/flatout/](docs/screenshots/flatout/) | the screenshots above |

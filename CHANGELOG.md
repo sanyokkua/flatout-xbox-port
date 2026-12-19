@@ -37,8 +37,11 @@ The first release is FlatOut alone. FlatOut 2 is in the same repository and inst
 - Sound chip: a looping sound played its last sample on every lap only when the loop length fit the read blocks; a loop
   32k+1 samples long lost one sample each lap (`engine/tests/test_apu_loop_end.c`). Not expected to be the engine sound
   below; unverified in the game.
-- Known issue: the engine sound may be too loud or crackle (owner, play test 5); the cause is not found. Review,
-  suspects and evidence: `docs/PORTING-flatout.md`, "Engine sound review".
+- Sound (both games): the stereo mix follows the Xbox's (no subwoofer channel, the reverb send not played dry, the 3D
+  channels at the crosstalk filter's level); the output limiter is linear up to 80 % of full scale (was a -6 dBFS
+  curve over everything); voice volume changes are smoothed over each audio frame; Hermite resampling. FlatOut's race
+  engines no longer fill the output to full scale. Races unchanged (seeded replays identical in both games). Waiting
+  for the owner's listening test. `docs/PORTING-flatout.md`, "Engine sound: cause and fix".
 - Five owner play tests (2026-12-17 to 2026-12-19); README screenshots from the last one.
 
 ### Settings menu (both games)

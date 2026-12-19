@@ -329,6 +329,55 @@ and 1, a diagnostic only) and the limiter (Master Volume 70 %), with the owner l
 every speed (1), or crackles when the revs change quickly, at gear changes or on/off the throttle (3); and whether
 Master Volume at 70 % makes it go away (2).
 
+## Engine sound: cause and fix (2026-12-19, after play test 5)
+
+**Owner's answer to the review's questions:** the engine is harsh or too loud at high revs, and it crackles when the
+revs change fast (suspects 2, 3 and 4 of the review above).
+
+**Measured** (seeded audit race `FO1_SEED=1234`, `RECOMP_APU_BIN_STATS=1`, `RECOMP_AUDIO_DUMP`; runs `snd_before`,
+`snd_bins5`, `snd_after6` in scratch):
+- Mono effects are routed by DirectSound to C (bin 2, two routes) and LFE (bin 3, two routes) at the same level, plus
+  front L/R 5 dB lower. The stand-in added the LFE bin full-band to both sides.
+- In a race the cars' engines are **3D voices** (HRTF submix bins 6 8 7 9, slot 4 to bin 10, the I3DL2 send, voices
+  about -14 dB). Bins 6/7 reached **-3.5 dBFS RMS** and bin 10 -9.5 dBFS; the stand-in added 6/7 at 1.0 and 10 dry
+  at 0.707, so the folded left channel was at **-0.8 dBFS RMS with 35.6 % of samples above 0.8 of full scale**. The old
+  output stage (`16384 * tanh(x / 16384)`) then held the whole race at its -6 dBFS ceiling: the dump's last 15 s sat
+  at RMS -9 dBFS with the peak pinned at 15,789 of 16,384, a squashed, harsh sound that rose with the revs.
+
+**What the Xbox does** (Codex, sources in the XDK's DirectSound DSP code, with the GP executive (371 words) and the
+stereo EP overlay (201 words) matched in FlatOut's XBE): the stereo EP overlay reads L, C, R, LS, RS and **skips
+LFE**; C goes to both sides at -3 dB; bin 10 **only feeds the reverb**; bins 6..9 pass the GP's **crosstalk
+canceller** (unity direct path, the opposite channel's filtered signal subtracted; about 0.565 at low frequency for a
+sound that is the same on both sides) and the EP folds the back pair in at -3 dB. FlatOut writes HRTF headroom 0.
+
+**Fix** (`engine/xboxrecomp/src/apu/`; shared, so FlatOut 2 too):
+1. `apu_dsp.c` downmix: LFE 0; bin 10 0 (the stand-in runs no reverb); bins 6/7 at 0.565, 8/9 at 0.565 x 0.707. The
+   0.565 is the canceller's gain for a centred sound; a sound panned to one side is about 5 dB too quiet with it (not
+   modelled).
+2. Both limiters (`apu_mixmath.h`): exactly linear up to 80 % of full scale, a tanh bend above (was tanh over the whole
+   range at the DSP stage, and a -6 dBFS tanh ceiling at the output). 100 % Master Volume now plays the game's mix.
+3. `apu_vp.c`: each route's gain ramps from last frame's value to the new target over the 32 samples of a frame (was a
+   step every 0.67 ms, a click or buzz when the game moves an engine's volume each frame); 4-point Hermite resampling
+   (was linear); a one-shot keeps the samples rendered in its last frame; a CBO seek restarts the resampler; a paused
+   voice drops its gain history. The resampler fetches exactly as many samples per output as before, so the voice's
+   CBO and end notifications reach the game at the same frames (`test_apu_loop_end`, `resample_unity`, also passes
+   on the old resampler).
+
+**Evidence.**
+
+| Run | Menus RMS | Race, last 15 s | Above 12,288 | Energy above 11 kHz |
+|---|---|---|---|---|
+| before (`snd_before`) | -19 dBFS | -9 dBFS, peak pinned at 15,789 (the old ceiling) | 6.1 % | -33.7 dB |
+| after (`snd_after6`) | -23 dBFS | -10 to -16 dBFS, peaks to 31,204 (3.5 % of samples above 12,288) | 3.5 % | -35.1 dB |
+
+- Seeded races identical: FlatOut over 936 batches, FlatOut 2 over 577 (positions, clock, twister).
+- Tests: `apu_mixmath` (limiter linear below the knee, bounded, NaN to silence; Hermite exact on lines and at least
+  twice as close as linear on pitched tones), `apu_loop_end` (`resample_unity` failed on the first Hermite version's
+  CBO timing, passes now); ctest 24/24 in both games.
+- Codex reviewed the commits; its four findings (CBO timing, seek, pause, a log string) are fixed.
+- **Not verified:** the owner's listening test; the sound against a real Xbox; FlatOut 2's engine level (its race
+  also uses bins 6/7/10 and is now about 5 dB quieter there, as on the Xbox if the analysis holds).
+
 ## Recording review (play test 5)
 
 The screen recording (12 min, 3456x2234 at 240 fps) was sampled at its key frames (708, about one a second) into
