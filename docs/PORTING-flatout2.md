@@ -195,6 +195,8 @@ The Tweaks row asks D3D for one vblank a present instead of the game's two (the 
 | 2026-12-17 | race 1, recorded with `tools/record_race.sh` (screen recording) | no glitches seen, sound fine; the replay did not match (the race start fix above) |
 | 2026-12-17 | race 2 (Desert Oil Field, 4 laps), recorded and replayed | no glitches seen; the replay identical over 11,540 race batches. Sky and road felt over-bright: the screen curve (above) |
 | 2026-12-18 | DMG play test: races, menus, a stunt (screen recording) | graphics, sound and races fine; the stunt hung at the launch, and the race map's road sat beside its arrows: both fixed (section above) |
+| 2026-12-18 | play tests 4 and 5 | sections below |
+| 2026-12-19 | play test 6 (screen recording): Career, upgrade shop, races, High Jump, a derby, Xbox Live | no glitch seen; the app closed at Xbox Live: fixed (section "Owner play test 6") |
 
 ## Owner play test 3 (2026-12-18): stunt hang and race map
 
@@ -337,3 +339,59 @@ From the DMG (`FlatOut-0.1.0.dmg`, both games ready), headless, throwaway HOME:
 - The installed FlatOut 2 app started and ran 20 s without errors.
 
 The window install by hand is the owner's play test.
+
+## Owner play test 6 (2026-12-19): the app closed at Xbox Live
+
+The owner's recording (18 min 45 s: profile, settings menu, Career, the upgrade shop, three races, a High Jump stunt, a
+derby) ends with Main Menu > Xbox Live > SIGN IN > "New Account", the game's own question "To create a new Xbox Live
+account you must return to the Xbox Dashboard. Do you want to continue?", YES, and the app closing. No other glitch was
+seen in the recording (contact sheets every 5 s, spot checks at full size).
+
+**The rule for every port here:** the game must believe the console is offline (no network cable, no Xbox Live), and
+every online path must end in the game's own message or a harmless return, never a crash or a hang.
+
+**Cause [read].** Not a crash: the game asked to leave. YES calls XONLINE's launcher (`0x273489`; it takes only the
+online reasons, above 5) with the dashboard as the target and reason 7, which calls XWriteTitleInfoAndReboot
+(`0x12FE2B`): it fills the launch data page (type 1, "launch the dashboard", the reason at +0x400) and calls
+`HalReturnToFirmware(2)`, the quick reboot. The port's HalReturnToFirmware ended the process, as it must for a title
+that quits. Reproduced with a fresh profile (run live1, the build before the fix): `[KERNEL] launch data page
+0x80FEA000: type=1 titleid=0x454D0020`, launch data `00000007`, then `title is exiting`. If HalReturnToFirmware returns,
+XWriteTitleInfoAndReboot passes `RtlNtStatusToDosError(eax)` back up through XLaunchNewImage (`0x12FE67`), so a refused
+launch is a path the code has.
+
+**Fix (shared kernel, `engine/xboxrecomp/src/kernel/launch_policy.h`, used in `bridge_HalReturnToFirmware`).** There is
+no dashboard to hand off to. A quick reboot into the dashboard for anything but its main menu (reason 0: the title
+quits) or an error (reason 1) asks for a dashboard page the port cannot show (an Xbox Live account, network set-up,
+memory, settings, music), so it is refused: the call returns `STATUS_UNSUCCESSFUL` (the guest's
+`RtlNtStatusToDosError` now maps it to `ERROR_GEN_FAILURE`, 31, as the native table did; it gave the generic 317), and
+the launch page is blanked, because the title's XGetLaunchInfo (`0x12FDC7`) would hand back a page with its own title
+id later. Quitting, errors and launching another title still exit. Test: `test_kernel_parts` (`launch_policy`), which
+fails with the old behaviour (always exit) and passes with the policy.
+
+**The other online paths [read, Codex review 2026-12-19].** The kernel reports no link (`PhyGetLinkState` = 0, since
+FlatOut's DHCP crash). FlatOut 2's Lua call `CableDisconnected` (`0xF8530`) asks `0x16F49D`, which reads the PHY through
+the kernel (PhyInitialize, PhyGetLinkState) and so answers "disconnected". XNet takes its no-link branch (`0x29F0FE`);
+XOnline's logon checks the PHY (`0x27807A`) and fails at once with `0x80151000` and no task, so nothing waits on the
+network. The port stores no Xbox Live account, so SIGN IN lists only New Account [inferred: the account store was not
+traced]. Codex also noted two paths the offline menus did not reach: XOnline's hand-off to `update.xbe` (`0x273808`,
+after a logon that needs a title update; launching another title still exits) and an unbounded task poll before a
+reboot (`0x26D70C`, only with online tasks running).
+
+**Evidence (build with the fix, fresh profile, scripted pad).**
+
+| Run | Path | Result |
+|---|---|---|
+| live1 (before) | FlatOut 2: Xbox Live > New Account > YES | the app exits (`HalReturnToFirmware: routine=2 - title is exiting`) |
+| live2, live3 | FlatOut 2: the same, YES twice, then B | `dashboard page 7 refused (no dashboard, offline); back to the title` twice (the launcher reuses the blanked page at the same address); SIGN IN stays on screen, B returns to the main menu, the run lasts to its end (190 s) |
+| live2 | FlatOut 2: Multiplayer | Party Mode and Splitscreen only (the game has LAN session code: `CreateLanSession`, `StartSearchLanSessions`; that it hides a System Link entry because of `CableDisconnected` is inferred, the menu script was not read); Splitscreen opens its player set-up |
+| fo1old (before) | FlatOut: Multiplayer > Xbox Live > New Account > YES | the app exits; the launch page names `\Device\CdRom0;dashupdate.xbe` (FlatOut first tries the disc's dashboard update) |
+| fo1l, fo1new | FlatOut: the same | both launches refused (the disc's `dashupdate.xbe`, then the dashboard); SIGN IN stays |
+| fo1l | FlatOut: Multiplayer > System Link | the game's own "The system link cable might be disconnected. Please check the cable and try again."; OK returns to Multiplayer |
+
+**Races unchanged.** The seeded race (seed 1234, the audit's pad script, Pinegrove) on the build before the fix (lv_base)
+and with it (lv_fix): race clock, twister index and state, and all 8 cars' positions identical over 2,369 race batches
+(73.0 s of race clock); the cars' heap addresses moved by 0x1000 (a different binary), so the car hashes, which hold
+pointers, were left out as in the settings audit. Engine ctest 23/23 in both games' builds.
+
+Shots: `scratch/flatout/review/live/` (not in the repository). Not checked: a console with an Xbox Live account on its
+disk (the port has none to offer, so logon is never reached from the menus), FlatOut 2's split screen races.

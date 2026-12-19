@@ -389,3 +389,16 @@ contact sheets; the phone video at one frame in four seconds.
   long jump, results and the Career money afterwards ("SAVING", then the garage), the settings menu and Exit Game.
 - Not covered: frames between key frames (1 s apart), except the 2 s around the glitch.
 - Screenshots for the README come from this recording (`docs/screenshots/flatout/`, cropped, 1600 wide).
+
+## Xbox Live and System Link offline (2026-12-19)
+
+Found in FlatOut 2's play test 6 (the app closed after YES to "To create a new Xbox Live account, you must return to the
+Xbox Dashboard"); FlatOut has the same path. Cause, fix and the FlatOut 2 evidence: [PORTING-flatout2.md](PORTING-flatout2.md),
+"Owner play test 6". FlatOut [read from the runs]:
+
+- **Multiplayer > Xbox Live > New Account > YES.** Before the fix (run fo1old) the app exited: FlatOut first asks for
+  the disc's dashboard update (launch page type 1, path `\Device\CdRom0;dashupdate.xbe`, reason 7). With the fix (runs
+  fo1l, fo1new) the kernel refuses that and the following dashboard launch, and SIGN IN stays on screen.
+- **Multiplayer > System Link** shows the game's own "The system link cable might be disconnected. Please check the
+  cable and try again."; OK returns to Multiplayer (run fo1l). The kernel reports no link (`PhyGetLinkState` = 0).
+- Splitscreen opens its player count and car choice (run fo1l); a split-screen race was not played.

@@ -7,11 +7,12 @@ DMG holds no game code. Read [README.md](README.md), then [docs/PORTING-flatout.
 fix, evidence for every step) and the porting kit (https://github.com/sanyokkua/porting-kit): `docs/platforms/xbox.md`,
 `docs/migration.md`.
 
-## Status (FlatOut 0.1.0 release candidate, 2026-12-19; FlatOut 2 not released)
+## Status (2026-12-19: FlatOut 0.1.0 release candidate; FlatOut 2 release candidate, version not set)
 
 | Area | FlatOut | FlatOut 2 |
 |---|---|---|
-| Boot, movies, menus, races, saves | work; 5 owner play tests (2026-12-17 to 2026-12-19) | work; 2 owner races recorded and replayed |
+| Boot, movies, menus, races, saves | work; 5 owner play tests (2026-12-17 to 2026-12-19) | work; 6 owner play tests (2026-12-17 to 2026-12-19), 2 owner races recorded and replayed |
+| Network (Xbox Live, System Link) | offline: System Link shows the game's cable message; Xbox Live's dashboard hand-off is refused, back to sign-in (`launch_policy.h`) | the same (Multiplayer has Party Mode and Splitscreen) |
 | Game speed | step lock (30 fps) on by default; seeded races identical at 1x/4x and under a stall | the same |
 | Pause from the settings menu | the game's own pause menu | the same |
 | Settings rows | every row replay-proven (`docs/settings-audit.md`); Picture with edge HUD; no Detail Distance / Reflections (measured: nothing to show) | every row replay-proven (`docs/settings-audit-flatout2.md`); no Effects (own bloom), no Detail Distance / Reflections |
@@ -19,7 +20,7 @@ fix, evidence for every step) and the porting kit (https://github.com/sanyokkua/
 | Overlay | three zones (sections, rows, Exit/Close bar), LB/RB jumps; pointer only while the menu is open | shared |
 | Installer, DMG | multi-game (schema 2); headless install/rebuild/remove/stop checked | ready in the installer |
 | Sound | music and effects clean; **engine sound may be too loud or crackle** (play test 5, cause not found: `docs/PORTING-flatout.md`, "Engine sound review") | shared APU |
-| Release | 0.1.0 release candidate: docs, screenshots, notices; not tagged, not pushed (owner's OK needed) | not released |
+| Release | 0.1.0 release candidate: docs, screenshots, notices; not tagged, not pushed (owner's OK needed) | release candidate: docs, screenshots (`docs/screenshots/flatout2/`); not tagged, not pushed |
 
 ## Layout
 
@@ -43,6 +44,8 @@ fix, evidence for every step) and the porting kit (https://github.com/sanyokkua/
 
 ## Working rules
 
+- The games must believe the console is offline: every online path ends in the game's own message or a harmless
+  return, never a crash, a hang or the app closing (kernel: `PhyGetLinkState` 0, `launch_policy.h`).
 - Throwaway `HOME` for every run of a built game or the installer. No game code or data in any commit
   (`tools/publish_check.sh`). Never run Windows executables.
 - Determinism check before merging engine changes that can touch the game's logic, clock, input or graphics commands:
