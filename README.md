@@ -80,7 +80,7 @@ fixed: [docs/PORTING-flatout2.md](docs/PORTING-flatout2.md)):
 | Boot, intro movies, menus, profiles | work |
 | Career races, single events, Single Stunt (High Jump and others), Single Derby, the car shop and upgrade shop | work |
 | Saves (profiles, Career money and cars) | work |
-| Sound: music, effects | work; no sound fault reported in FlatOut 2's play tests (FlatOut's engine sound issue is in the same sound-chip code: [Known issues](#known-issues-and-limits)) |
+| Sound: music, effects | work; no sound fault reported in FlatOut 2's play tests. The engine-sound fix (shared sound-chip code) makes its race engines about 5 dB quieter, as on the Xbox: not yet heard by the owner ([Known issues](#known-issues-and-limits)) |
 | Picture 16:9 and Screen | race HUD at the screen's edges, menus and popups in their 4:3 shape |
 | Settings menu | every row checked in the running game: [docs/settings-audit-flatout2.md](docs/settings-audit-flatout2.md) |
 | Xbox Live, Multiplayer | offline: Xbox Live ends at the game's own sign-in screen; Multiplayer offers Party Mode and Splitscreen |
