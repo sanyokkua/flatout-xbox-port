@@ -5,7 +5,7 @@ The rule: a setting may only make the game better, never worse; what cannot be p
 experimental; the original stays; choices rise from left to right, the original or off first (checked for every row
 by `game_table_test`, which uses the kit's `row_order_problem`). Status words: `proven`, `partly` (what is missing is
 named), `not proven`. Audit started 2026-12-17 on an Apple M-series Mac, macOS 27; brought up to date for the 0.1.0
-release candidate on 2026-12-19 (no new runs that day: the figures come from the runs named).
+release on 2026-12-19 (no new runs that day: the figures come from the runs named).
 
 ## 1. Method
 

@@ -9,8 +9,7 @@ Silicon Macs. One repository and one installer for both games.
 [Known issues](#known-issues-and-limits) · [How it works](#how-it-works) · [Build from source](#build-from-source) ·
 [Changelog](CHANGELOG.md)
 
-**FlatOut: version 0.1.0** (release candidate, 2026-12-19; not published yet). **FlatOut 2: release candidate**
-(2026-12-19; not published yet, its version is set when it is). Experimental, worked on when time allows; **not actively
+**FlatOut and FlatOut 2: version 0.1.0** (2026-12-19), one installer for both. Experimental, worked on when time allows; **not actively
 supported**. You need your own disc image; this repository holds no game code or data.
 
 ## Contents
@@ -59,7 +58,7 @@ On top of the original it adds what makes it play well on a Mac:
 - **An installer app** that checks your disc, builds the game and can rebuild or remove it later, keeping your saves.
   The same installer installs FlatOut 2.
 
-Status of FlatOut, on an M1 Pro with macOS 27 and a controller (the owner played these, five rounds, 2026-12-17 to
+Status of FlatOut, on an M1 Pro with macOS 27 and a controller (the owner played these, six rounds, 2026-12-17 to
 2026-12-19):
 
 | Area | Status |
@@ -67,12 +66,12 @@ Status of FlatOut, on an M1 Pro with macOS 27 and a controller (the owner played
 | Boot, intro movies, menus, profiles | work |
 | Career races, bonus events (long jump), the car dealer and garage | work, at 30 and at 60 fps |
 | Saves (profiles, options, Career money after a race) | work |
-| Sound: music, effects, Options > Audio volumes | work. The engine sound was fixed after play test 5 (not yet heard by the owner): see [Known issues](#known-issues-and-limits) |
+| Sound: music, effects, Options > Audio volumes | work, including the engine sound, fixed after play test 5 and heard by the owner on 2026-12-19 |
 | Picture 16:9 and Screen | race HUD at the screen's edges, menus in their 4:3 shape |
 | Settings menu | every row checked in the running game: [docs/settings-audit.md](docs/settings-audit.md) |
 | Installer | install, Stop, Rebuild and Remove checked headless from the DMG; the owner installed from the DMG for play test 4 |
 
-Status of FlatOut 2, on the same Mac (six owner play tests, 2026-12-17 to 2026-12-19; how each problem was found and
+Status of FlatOut 2, on the same Mac (seven owner play tests, 2026-12-17 to 2026-12-19; how each problem was found and
 fixed: [docs/PORTING-flatout2.md](docs/PORTING-flatout2.md)):
 
 | Area | Status |
@@ -80,7 +79,7 @@ fixed: [docs/PORTING-flatout2.md](docs/PORTING-flatout2.md)):
 | Boot, intro movies, menus, profiles | work |
 | Career races, single events, Single Stunt (High Jump and others), Single Derby, the car shop and upgrade shop | work |
 | Saves (profiles, Career money and cars) | work |
-| Sound: music, effects | work; no sound fault reported in FlatOut 2's play tests. The engine-sound fix (shared sound-chip code) makes its race engines about 5 dB quieter, as on the Xbox: not yet heard by the owner ([Known issues](#known-issues-and-limits)) |
+| Sound: music, effects | work, including the shared engine-sound fix (race engines about 5 dB quieter than earlier builds, as on the Xbox); heard by the owner on 2026-12-19 |
 | Picture 16:9 and Screen | race HUD at the screen's edges, menus and popups in their 4:3 shape |
 | Settings menu | every row checked in the running game: [docs/settings-audit-flatout2.md](docs/settings-audit-flatout2.md) |
 | Xbox Live, Multiplayer | offline: Xbox Live ends at the game's own sign-in screen; Multiplayer offers Party Mode and Splitscreen |
@@ -88,8 +87,8 @@ fixed: [docs/PORTING-flatout2.md](docs/PORTING-flatout2.md)):
 
 | Game | State |
 |---|---|
-| FlatOut (Xbox, USA) | **0.1.0**, release candidate |
-| FlatOut 2 (Xbox, USA/Europe) | release candidate, version not set yet |
+| FlatOut (Xbox, USA) | **0.1.0**, released 2026-12-19 |
+| FlatOut 2 (Xbox, USA/Europe) | **0.1.0**, released 2026-12-19 |
 
 Only the **USA Xbox disc** of FlatOut and the **USA/Europe Xbox disc** of FlatOut 2 (title id 454D0020) work. Only Apple
 Silicon Macs.
@@ -138,10 +137,11 @@ From the owner's FlatOut 2 play-test recording (2026-12-19), the same Mac and se
 
 ## Install
 
-The DMG is not published yet. When it is:
-
-1. Open the DMG and drag **FlatOut Installer** to Applications. It isn't notarized by Apple: the first time, macOS
-   refuses; go to **System Settings > Privacy & Security**, click **Open Anyway** and confirm.
+1. **Download** `FlatOut-0.1.0.dmg` from [Releases](https://github.com/sanyokkua/flatout-xbox-port/releases/latest)
+   and open it. **FlatOut Installer** runs right from the disk image: copying it to Applications is not needed. It is
+   not a launcher: once a game is installed you can delete it; open it from the DMG again to update or remove a game.
+   It isn't notarized by Apple, so the first time macOS refuses. Close that message (don't move it to the Trash), go to
+   **System Settings > Privacy & Security**, click **Open Anyway** and confirm.
 2. **Drop your disc image** on the window, or click Choose. The installer reads it and says which game it is before
    anything is written. One installer serves both games of this repository; other games and editions are refused.
 3. **Check where it goes** (the app to Applications; game files, saves and logs to
@@ -269,14 +269,9 @@ Everything is in `~/Library/Application Support/FlatOut/` and `~/Library/Applica
 
 ## Known issues and limits
 
-- **Engine sound (fixed 2026-12-19, waiting for the owner's listening test).** The owner heard the engine too loud and
-  harsh at high revs. Cause: this port's stand-in for the Xbox's sound DSP mixed the 3D sound channels (the cars'
-  engines in a race), the subwoofer channel and the reverb send straight into the stereo output, where the Xbox's own
-  stereo mix drops the subwoofer channel, feeds the reverb send only to the reverb, and passes the 3D channels through
-  its crosstalk filter at a lower level. A race filled the output to full scale, and a -6 dBFS limiter then squashed
-  it. Now the mix follows the Xbox's, the limiter is linear up to 80 % of full scale, volume changes are smoothed over
-  each 0.7 ms audio frame and the resampler is smoother. The race itself is unchanged (seeded replays identical). The
-  sound is quieter than before overall (menus about 4 dB) and there is no reverb (the stand-in runs none). Details:
+- **No reverb, and quieter than early builds.** This port's stand-in for the Xbox's sound DSP follows the Xbox's own
+  stereo mix but runs no reverb. Since the engine-sound fix (2026-12-19: the engines were too loud and harsh at high
+  revs) menus are about 4 dB and FlatOut 2's race engines about 5 dB quieter than before. Details:
   [docs/PORTING-flatout.md](docs/PORTING-flatout.md), "Engine sound: cause and fix".
 - **One frame with a black triangle** was seen once, in the owner's recording, at a race start on a sunset circuit
   (race clock 0:05.11, 16:9, 6x): a large black wedge over the top-left of the picture for a single frame. Not

@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.1.0: FlatOut (release candidate, 2026-12-19; not tagged or published yet)
+## 0.1.0 (2026-12-19): FlatOut and FlatOut 2
 
-The first release is FlatOut alone. FlatOut 2 is in the same repository and installer code but not released (see
-"Unreleased" below).
+The first release: FlatOut and FlatOut 2 (both original Xbox), one installer for both. Both games were play-tested by
+the owner with a controller (FlatOut six rounds, FlatOut 2 seven, 2026-12-17 to 2026-12-19), with no open faults at
+release.
 
 ### FlatOut
 - Boots to the title menu with the intro movies (video overlay, real-speed audio), menus, profiles, the car dealer and
@@ -45,8 +46,8 @@ The first release is FlatOut alone. FlatOut 2 is in the same repository and inst
 - Sound (both games): the stereo mix follows the Xbox's (no subwoofer channel, the reverb send not played dry, the 3D
   channels at the crosstalk filter's level); the output limiter is linear up to 80 % of full scale (was a -6 dBFS
   curve over everything); voice volume changes are smoothed over each audio frame; Hermite resampling. FlatOut's race
-  engines no longer fill the output to full scale. Races unchanged (seeded replays identical in both games). Waiting
-  for the owner's listening test. `docs/PORTING-flatout.md`, "Engine sound: cause and fix".
+  engines no longer fill the output to full scale. Races unchanged (seeded replays identical in both games). Heard by
+  the owner on 2026-12-19. `docs/PORTING-flatout.md`, "Engine sound: cause and fix".
 - Five owner play tests (2026-12-17 to 2026-12-19); README screenshots from the last one.
 
 ### Settings menu (both games)
@@ -61,7 +62,7 @@ The first release is FlatOut alone. FlatOut 2 is in the same repository and inst
 - Shared settings rows (`games/common/engine_rows.inc`) and one settings-table test for every game.
 - The porting kit's newer installer texts and test fixes; `publish_check.sh` refuses game data files (`.bfs`, `.fsb`).
 
-## Unreleased: FlatOut 2 (release candidate, 2026-12-19; version not set, not tagged or published)
+## 0.1.0 (2026-12-19): FlatOut 2, and fixes for both games
 
 ### Both games
 - Xbox Live no longer closes the app. The games' "create a new Xbox Live account, return to the Xbox Dashboard?" YES

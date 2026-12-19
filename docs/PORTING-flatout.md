@@ -375,7 +375,8 @@ sound that is the same on both sides) and the EP folds the back pair in at -3 dB
   twice as close as linear on pitched tones), `apu_loop_end` (`resample_unity` failed on the first Hermite version's
   CBO timing, passes now); ctest 24/24 in both games.
 - Codex reviewed the commits; its four findings (CBO timing, seek, pause, a log string) are fixed.
-- **Not verified:** the owner's listening test; the sound against a real Xbox; FlatOut 2's engine level (its race
+- **Owner's listening test (2026-12-19):** no sound fault left in either game.
+- **Not verified:** the sound against a real Xbox; FlatOut 2's engine level (its race
   also uses bins 6/7/10 and is now about 5 dB quieter there, as on the Xbox if the analysis holds).
 
 ## Recording review (play test 5)
