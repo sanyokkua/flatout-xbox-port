@@ -53,7 +53,18 @@ The first release is FlatOut alone. FlatOut 2 is in the same repository and inst
 - Shared settings rows (`games/common/engine_rows.inc`) and one settings-table test for every game.
 - The porting kit's newer installer texts and test fixes; `publish_check.sh` refuses game data files (`.bfs`, `.fsb`).
 
-## Unreleased: FlatOut 2 (work in progress)
+## Unreleased: FlatOut 2 (release candidate, 2026-12-19; version not set, not tagged or published)
+
+### Both games
+- Xbox Live no longer closes the app. The games' "create a new Xbox Live account, return to the Xbox Dashboard?" YES
+  asked the kernel to reboot into the dashboard, and the port quit. A dashboard launch for anything but its main menu
+  or an error now returns to the game with a failure (there is no dashboard and no network), and the game stays on its
+  sign-in screen. Quitting still quits. Shared kernel (`launch_policy.h`, unit test); checked in FlatOut 2 and FlatOut
+  (owner play test 6; runs live1-live3, fo1old, fo1new).
+- FlatOut's System Link shows the game's own "system link cable might be disconnected" message (no change needed).
+
+### FlatOut 2
+- README: status, screenshots, requirements and known issues; screenshots from owner play test 6.
 
 - Boots to the main menu with its four intro movies, menus, profiles, Career and races; saves work.
 - Lift fixes (with tests): a `push ecx; push edi` start counts as a function start; a lone `int3` is padding only when
@@ -85,3 +96,5 @@ The first release is FlatOut alone. FlatOut 2 is in the same repository and inst
 - Interrupt level and "DPC running" are per-thread state (they were read as memory): the sound library raised and
   lowered the level wrongly inside interrupt routines. Two more branches that compiled as never taken are fixed. The
   race-load hang after stunts did not come back in scripted runs; not proven fixed.
+- Owner play test 6 (2026-12-19, recording): Career, upgrade shop, three races, High Jump, a derby; no glitch seen
+  apart from the Xbox Live close above.

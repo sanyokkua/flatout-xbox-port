@@ -37,6 +37,7 @@ rise from left to right, the original or off first. Status words: `proven`, `par
 | Master Volume (50 %), Anti-Aliasing (Off), Gamma (Warm), Effects (Bloom), Show FPS (On), with presented shots (build `326b596`) | 2,368 each | identical |
 | Detail Distance research (LOD distances x4, `FO2_LOD=400`; build `326b596`, not shipped) | 2,368 | identical |
 | A 400 ms host stall (not a row; 2026-12-17) | whole race | identical |
+| The Xbox Live fix (not a row; kernel only, 2026-12-19, runs lv_base / lv_fix) | 2,369 | identical (car heap addresses moved by 0x1000) |
 | 60 fps (On), pad script by game time (`FO2_PAD_MS=1`) against the same at 30 | 2,458 equal race clocks | **differs** from the start (twister); all 8 cars equal for the first second, the other cars apart within 2 s; stated in the row's help |
 | Owner's race 2 (pad record, replayed; not a row) | 11,540 | identical |
 

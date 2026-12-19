@@ -195,6 +195,8 @@ The Tweaks row asks D3D for one vblank a present instead of the game's two (the 
 | 2026-12-17 | race 1, recorded with `tools/record_race.sh` (screen recording) | no glitches seen, sound fine; the replay did not match (the race start fix above) |
 | 2026-12-17 | race 2 (Desert Oil Field, 4 laps), recorded and replayed | no glitches seen; the replay identical over 11,540 race batches. Sky and road felt over-bright: the screen curve (above) |
 | 2026-12-18 | DMG play test: races, menus, a stunt (screen recording) | graphics, sound and races fine; the stunt hung at the launch, and the race map's road sat beside its arrows: both fixed (section above) |
+| 2026-12-18 | play tests 4 and 5 | sections below |
+| 2026-12-19 | play test 6 (screen recording): Career, upgrade shop, races, High Jump, a derby, Xbox Live | no glitch seen; the app closed at Xbox Live: fixed (section "Owner play test 6") |
 
 ## Owner play test 3 (2026-12-18): stunt hang and race map
 
@@ -385,6 +387,11 @@ reboot (`0x26D70C`, only with online tasks running).
 | fo1old (before) | FlatOut: Multiplayer > Xbox Live > New Account > YES | the app exits; the launch page names `\Device\CdRom0;dashupdate.xbe` (FlatOut first tries the disc's dashboard update) |
 | fo1l, fo1new | FlatOut: the same | both launches refused (the disc's `dashupdate.xbe`, then the dashboard); SIGN IN stays |
 | fo1l | FlatOut: Multiplayer > System Link | the game's own "The system link cable might be disconnected. Please check the cable and try again."; OK returns to Multiplayer |
+
+**Races unchanged.** The seeded race (seed 1234, the audit's pad script, Pinegrove) on the build before the fix (lv_base)
+and with it (lv_fix): race clock, twister index and state, and all 8 cars' positions identical over 2,369 race batches
+(73.0 s of race clock); the cars' heap addresses moved by 0x1000 (a different binary), so the car hashes, which hold
+pointers, were left out as in the settings audit. Engine ctest 23/23 in both games' builds.
 
 Shots: `scratch/flatout/review/live/` (not in the repository). Not checked: a console with an Xbox Live account on its
 disk (the port has none to offer, so logon is never reached from the menus), FlatOut 2's split screen races.
