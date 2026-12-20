@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.1 (2026-12-20): smoother in busy scenes
+
+A patch release for FlatOut and FlatOut 2. Installed 0.1.0? Open the new installer and choose **Rebuild** for each game:
+it does not ask for the disc again, and your saves and settings stay.
+
+- Smoother in busy scenes: the part that prepares each draw for the Mac's GPU does less work per vertex. Same picture,
+  same game. (Measured in the FlatOut menu: that thread's CPU use went from 21 % to 15 %.)
+- Nothing else changed: both games boot and draw the same frames as in 0.1.0. Play-tested by the owner on 2026-12-20:
+  no issues.
+
 ## 0.1.0 (2026-12-19): FlatOut and FlatOut 2
 
 The first release: FlatOut and FlatOut 2 (both original Xbox), one installer for both. Both games were play-tested by

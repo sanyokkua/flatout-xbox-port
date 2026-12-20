@@ -9,7 +9,7 @@ Silicon Macs. One repository and one installer for both games.
 [Known issues](#known-issues-and-limits) · [How it works](#how-it-works) · [Build from source](#build-from-source) ·
 [Changelog](CHANGELOG.md)
 
-**FlatOut and FlatOut 2: version 0.1.0** (2026-12-19), one installer for both. Experimental, worked on when time allows; **not actively
+**FlatOut and FlatOut 2: version 0.1.1** (2026-12-20), one installer for both. Experimental, worked on when time allows; **not actively
 supported**. You need your own disc image; this repository holds no game code or data.
 
 ## Contents
@@ -87,8 +87,8 @@ fixed: [docs/PORTING-flatout2.md](docs/PORTING-flatout2.md)):
 
 | Game | State |
 |---|---|
-| FlatOut (Xbox, USA) | **0.1.0**, released 2026-12-19 |
-| FlatOut 2 (Xbox, USA/Europe) | **0.1.0**, released 2026-12-19 |
+| FlatOut (Xbox, USA) | **0.1.1**, released 2026-12-20 |
+| FlatOut 2 (Xbox, USA/Europe) | **0.1.1**, released 2026-12-20 |
 
 Only the **USA Xbox disc** of FlatOut and the **USA/Europe Xbox disc** of FlatOut 2 (title id 454D0020) work. Only Apple
 Silicon Macs.
@@ -137,7 +137,7 @@ From the owner's FlatOut 2 play-test recording (2026-12-19), the same Mac and se
 
 ## Install
 
-1. **Download** `FlatOut-0.1.0.dmg` from [Releases](https://github.com/sanyokkua/flatout-xbox-port/releases/latest)
+1. **Download** `FlatOut-0.1.1.dmg` from [Releases](https://github.com/sanyokkua/flatout-xbox-port/releases/latest)
    and open it. **FlatOut Installer** runs right from the disk image: copying it to Applications is not needed. It is
    not a launcher: once a game is installed you can delete it; open it from the DMG again to update or remove a game.
    It isn't notarized by Apple, so the first time macOS refuses. Close that message (don't move it to the Trash), go to
