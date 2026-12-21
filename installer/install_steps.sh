@@ -125,7 +125,40 @@ step_finish() {
   # the build work goes; the new app waits in PORT_WORK/app.new for the swap
   find "$PORT_WORK" -mindepth 1 -maxdepth 1 ! -name app.new -exec rm -rf {} +
   [ -d "$PORT_WORK/app.new" ] || fail "The new app was not built."
+  local old_version
+  old_version="$(app_version "$PORT_APP")"
   swap_app
+  # a Stop is ignored while the settings move (the new app is in place already)
+  trap '' TERM INT
+  migrate_settings "$old_version"
+  trap - TERM INT
+}
+
+# The version of an installed app ("" when there is none or it has no version).
+app_version() {
+  [ -f "$1/Contents/Info.plist" ] || return 0
+  /usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$1/Contents/Info.plist" 2>/dev/null || true
+}
+
+# The player folder: ~/Library/Application Support/<the game's title> (the game's own, fixed; never a target).
+player_root() {
+  local title
+  title="$(/usr/bin/python3 -IB -c 'import json,sys; print(json.load(open(sys.argv[1]))["title"])' \
+           "$PORT_KIT/games/$GAME/game.json" 2>/dev/null)" && [ -n "$title" ] || return 1
+  printf '%s\n' "$HOME/Library/Application Support/$title"
+}
+
+# 0.1.0 and 0.1.1 wrote every setting once any changed, so their Resolution Scale value may be only the old fixed 2x:
+# mac/migrate_settings.py leaves that one out once, when the app it replaced is older than 0.1.2, so the game starts at
+# the display's best step. Saves and the folder layout are the same as 0.1.x's. A failure is only logged.
+migrate_settings() {
+  local root
+  [ -n "$1" ] || return 0
+  root="$(player_root)" || { echo "LOG The player folder is unknown; the earlier settings were not looked at."; return 0; }
+  [ -d "$root/player" ] || return 0
+  /usr/bin/python3 -IB "$PORT_KIT/mac/migrate_settings.py" "$root/player" "$1" ||
+    echo "LOG The earlier settings could not be looked at; the game keeps them as they were."
+  return 0
 }
 
 # The old app is moved aside inside PORT_WORK, the new one renamed into place, then the old one deleted. Anything that

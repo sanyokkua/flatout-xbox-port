@@ -44,7 +44,7 @@ cp installer/probe.py "$KIT/bin/probe"
 cp installer/install_steps.sh "$KIT/bin/install_steps.sh"
 chmod 755 "$KIT/bin/probe" "$KIT/bin/install_steps.sh"
 # the scripts they call
-cp mac/xdvdfs.py mac/xbe_check.py mac/copy_disc.py mac/build_game.sh mac/assemble_app.sh mac/make_icon.sh "$KIT/mac/"
+cp mac/xdvdfs.py mac/xbe_check.py mac/copy_disc.py mac/migrate_settings.py mac/build_game.sh mac/assemble_app.sh mac/make_icon.sh "$KIT/mac/"
 cp mac/icon/xbe_title_image.py mac/icon/squircle.swift "$KIT/mac/icon/"
 swiftc -O -o "$KIT/mac/icon/squircle" mac/icon/squircle.swift -target arm64-apple-macos15.0 2>/dev/null ||
   echo "note: no swiftc here, so the icon shape is compiled on the player's Mac"

@@ -6,6 +6,7 @@ The script only defines functions when it is sourced, so each test sources it in
 temporary folder. Run: /usr/bin/python3 -IB -m unittest discover -s tests -p 'test_*.py'
 """
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -199,6 +200,43 @@ class BuildSteps(Base):
         self.assertEqual(read(log).splitlines(), [
             " translate %s gx %s/default.xbe %s" % (kit, data, work),
             "3 compile %s gx %s/libs %s %s/gx" % (kit, kit, work, work)])
+
+
+class SettingsFromOldVersion(Base):
+    """step_finish reads the replaced app's version and, after the swap, leaves 0.1.x's default scale out (once)."""
+
+    def setUp(self):
+        super().setUp()
+        kit = os.path.join(self.t, "kit")
+        write(os.path.join(kit, "games", "flatout", "game.json"), '{"title": "FlatOut"}')
+        os.makedirs(os.path.join(kit, "mac"))
+        shutil.copy2(os.path.join(os.path.dirname(SCRIPT), "..", "mac", "migrate_settings.py"), os.path.join(kit, "mac"))
+        self.env = dict(self.env, PORT_KIT=kit, PORT_GAME="flatout")
+        self.ini = os.path.join(self.env["HOME"], "Library", "Application Support", "FlatOut", "player", "settings.ini")
+        write(self.ini, "FO1_SCALE=200\nRECOMP_VOLUME=60\n")
+        write(os.path.join(self.env["PORT_WORK"], "app.new", "Contents", "Info.plist"), self.plist("0.1.2"))
+
+    @staticmethod
+    def plist(version):
+        return ('<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>'
+                "<key>CFBundleShortVersionString</key><string>%s</string></dict></plist>" % version)
+
+    def test_upgrade_from_0_1_1(self):
+        write(os.path.join(self.env["PORT_APP"], "Contents", "Info.plist"), self.plist("0.1.1"))
+        rc, out = bash("step_finish", self.env)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(read(self.ini), "RECOMP_VOLUME=60\n")
+        self.assertTrue(os.path.exists(os.path.join(os.path.dirname(self.ini), "settings-0.1.ini")))
+        self.assertIn("0.1.2", read(os.path.join(self.env["PORT_APP"], "Contents", "Info.plist")))
+
+    def test_rebuild_of_0_1_2_and_first_install_keep_the_file(self):
+        write(os.path.join(self.env["PORT_APP"], "Contents", "Info.plist"), self.plist("0.1.2"))
+        self.assertEqual(bash("step_finish", self.env)[0], 0)
+        self.assertEqual(read(self.ini), "FO1_SCALE=200\nRECOMP_VOLUME=60\n")
+        shutil.rmtree(self.env["PORT_APP"])
+        write(os.path.join(self.env["PORT_WORK"], "app.new", "Contents", "Info.plist"), self.plist("0.1.2"))
+        self.assertEqual(bash("step_finish", self.env)[0], 0)
+        self.assertEqual(read(self.ini), "FO1_SCALE=200\nRECOMP_VOLUME=60\n")
 
 
 if __name__ == "__main__":
