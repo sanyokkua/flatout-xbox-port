@@ -31,6 +31,10 @@ void mu_prim_indices32(uint32_t nv2a_prim, const uint32_t *in, uint32_t n, uint3
 /* ---- NV2A texture layout ---- */
 int mu_tex_is_linear(uint32_t color);              /* image size from IMAGE_RECT, texel coordinates */
 uint32_t mu_tex_dxt_block(uint32_t color);         /* bytes per 4x4 block (8 / 16), 0 if not DXT */
+/* SET_TEXTURE_FILTER bits 28..31 (A, R, G, B SIGNED; the title's D3DTSS_COLORSIGN): a channel so marked holds a
+ * two's-complement byte, read as max(b / 127, -1); the others read b / 255. Converts n decoded ARGB8 texels to
+ * RGBA16Float (4 halves each, as uint16 bits) for a texture uploaded in that format. sign = filter >> 28. */
+void mu_tex_signed_rgba16f(const uint32_t *argb, size_t n, unsigned sign, uint16_t *out);
 uint32_t mu_tex_bpp(uint32_t color);               /* bytes per texel of an uncompressed format */
 size_t mu_tex_level_bytes(uint32_t color, uint32_t w, uint32_t h);
 /* Guest bytes of one cube face: every level of the title's chain, rounded up to 128. */
