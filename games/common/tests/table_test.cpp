@@ -24,6 +24,13 @@ void game_picture_set(const char *screen) { g_picture = screen; }
 volatile int nv2a_mtl_fps_overlay, nv2a_mtl_fps_corner, nv2a_mtl_fps_size;
 volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso, nv2a_vk_square = 1;
 volatile int sl_fps60_want = -1;
+// the display the window is on (overlay.h), set by the test: 0 x 0 is an unknown display
+static int g_disp_w = 3456, g_disp_h = 2234;
+int overlay_host_display_pixels(int *w, int *h) {
+  if (!g_disp_w || !g_disp_h) return 0;
+  *w = g_disp_w; *h = g_disp_h;
+  return 1;
+}
 }
 
 static bool filled(const char *s) { return s && *s; }
@@ -39,6 +46,7 @@ int main() {
   char tmpl[] = "/tmp/game_table_test_XXXXXX";
   if (!mkdtemp(tmpl)) return 2;
   setenv("HOME", tmpl, 1);
+  unsetenv(OVERLAY_PREFIX "_PLAYER_DIR");                // the settings go to the throwaway HOME only
   core_load();
   core_init(0);
 
@@ -48,6 +56,7 @@ int main() {
   CHECK(n > 0);
   for (int i = 0; i < n; i++) {
     const OverlayRow &r = rows[i];
+    if (r.visible) r.visible();                        // a dynamic row writes its real choices and help first
     CHECK(filled(r.label) && filled(r.what) && filled(r.see) && filled(r.risk));
     CHECK(labels.insert(r.label).second);
     CHECK(r.choices && r.n > 0 && r.def >= 0 && r.def < r.n);
@@ -81,6 +90,60 @@ int main() {
   CHECK(sq && sq->def == 1);
   sq->apply(0, 0);
   CHECK(nv2a_vk_square == 0);
+  // Resolution Scale starts at the best step for the display the game opens on (both games: 480 lines, steps 1x 1.5x 2x
+  // 2.5x 3x 4x..8x, default Picture 4:3; MacBook Pro 16" 3456x2234: 5x; a 1080p monitor: 2.5x), no higher than the
+  // game's smooth cap (game.cmake GAME_SCALE_SMOOTH_MAX), at 2x when the display is unknown, and a saved choice is kept.
+  {
+    const int cap = GAME_SCALE_SMOOTH_MAX * 100;
+    auto capped = [cap](int pct) { return std::to_string(cap > 0 && pct > cap ? cap : pct); };
+    const OverlayRow *rs = find("Resolution Scale");
+    CHECK(rs && rs == &rows[1]);                            // ROW_SCALE_AT in options.cpp
+    CHECK(rs && std::string(rs->key) == std::string(OVERLAY_PREFIX) + "_SCALE");
+    CHECK(rs && std::string(rs->values[rs->def]) == capped(500));
+    g_disp_w = 1920; g_disp_h = 1080;
+    rs = find("Resolution Scale");
+    CHECK(rs && std::string(rs->values[rs->def]) == capped(250));
+    g_disp_w = 2560; g_disp_h = 1440;
+    rs = find("Resolution Scale");
+    CHECK(rs && std::string(rs->values[rs->def]) == capped(300));
+    g_disp_w = g_disp_h = 0;
+    rs = find("Resolution Scale");
+    CHECK(rs && std::string(rs->values[rs->def]) == capped(200));
+    if (rs && rs->visible) rs->visible();
+    CHECK(rs && std::string(rs->choices[0]) == "1x  640×480  SD");   // the label names the size and the tier
+    CHECK(rs && std::string(rs->choices[1]) == "1.5x  960×720  HD");
+    CHECK(rs && std::string(rs->choices[5]) == "4x  2560×1920  2K");
+    CHECK(rs && std::string(rs->choices[9]) == "8x  5120×3840  4K");
+    CHECK(rs && std::strstr(rs->see, "The display size is unknown"));
+    // the help names the game's own rate when the display wants more than the cap
+    g_disp_w = 3456; g_disp_h = 2234;
+    nv2a_vk_scale_pct = 800;
+    if (rs && rs->visible) rs->visible();
+    if (cap > 0 && cap < 500) CHECK(rs && std::strstr(rs->see, "smooth 30 fps") && !std::strstr(rs->see, "60 fps"));
+    // a saved choice wins over the display's best step; with none saved the game starts at the best step
+    std::string ini = settings_path();
+    std::system(("mkdir -p \"" + ini.substr(0, ini.rfind('/')) + "\"").c_str());
+    unsetenv(OVERLAY_PREFIX "_SCALE");
+    std::remove(ini.c_str());
+    core_load();
+    CHECK(std::to_string(nv2a_vk_scale_pct) == capped(500));
+    if (FILE *f = std::fopen(ini.c_str(), "w")) { std::fputs(OVERLAY_PREFIX "_SCALE=150\n", f); std::fclose(f); }
+    unsetenv(OVERLAY_PREFIX "_SCALE");
+    core_load();
+    CHECK(row_value(find("Resolution Scale")) == 1);
+    CHECK(nv2a_vk_scale_pct == 150);
+    // Reset all goes back to the first-run step for the default Picture (4:3), also when the game runs at another one:
+    // a 2560x1440 display is 1440 lines at 4:3: 3x.
+    g_disp_w = 2560; g_disp_h = 1440;
+    setenv("RECOMP_SCREEN", "fit", 1);
+    menu_open();
+    core().sec = OV_OTHER; core().zone = ZONE_ROWS;
+    core().item = (int)items(OV_OTHER).size() - 1;
+    act(ACT_ACCEPT);                                        // All settings: Reset to default
+    CHECK(std::to_string(nv2a_vk_scale_pct) == capped(300));
+    menu_close();
+    unsetenv("RECOMP_SCREEN");
+  }
   // the Picture row reaches the host live
   pic->apply(1, 0);
   CHECK(g_picture == "fit");

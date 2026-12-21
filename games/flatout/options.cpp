@@ -29,6 +29,11 @@ extern volatile int sl_fps60_want;   // steplock.c: taken over in the menus, so 
 
 #include "../common/engine_rows.inc"
 
+// The game's 3D at 1x, measured in the running game (docs/settings-audit.md): the colour surface, shown 4:3.
+#define GAME_BASE_W 640
+#define GAME_BASE_H 480
+#include "../common/scale_row.inc"
+
 static const char *const k_screen[] = {"4:3", "16:9", "Screen"};
 static const char *const k_screen_v[] = {"4:3", "fit", "screen"};
 static void apply_picture(int choice, int at_start) {   // at start the host has set the shape already
@@ -37,9 +42,14 @@ static void apply_picture(int choice, int at_start) {   // at start the host has
 
 static void apply_fps60(int choice, int) { sl_fps60_want = choice; }
 
-static const OverlayRow g_rows[] = {
+enum { ROW_SCALE_AT = 1 };   // Resolution Scale, after Display mode
+static OverlayRow g_rows[] = {
   ROW_DISPLAY
-  ROW_SCALE("FO1")
+  ROW_SCALE_SIZED("FO1",
+   "Draws the game's 3D, the HUD and the menus at a multiple of the Xbox's own size (640×480): real extra detail, "
+   "not a stretched picture.",
+   "Each step costs more graphics power; busy races and slower Macs may drop frames. Steps above the best one only "
+   "smooth edges. Movies keep their own size.")
   {OV_GRAPHICS, 0, "Picture",
    "Chooses the shape of the picture. 4:3 is the Xbox's own; 16:9 and Screen show more of the track at the sides.",
    "16:9 and Screen widen the view (the height stays as on the Xbox). In a race the HUD moves to the screen's edges; menus keep their 4:3 shape in the middle. Screen matches your display, up to 16:9.",
@@ -106,7 +116,11 @@ bool settings_save();
 extern "C" {
 void game_settings_flush(void) { ov::settings_save(); }
 
-const OverlayRow *overlay_game_rows(int *count) { *count = COUNT(g_rows); return g_rows; }
+const OverlayRow *overlay_game_rows(int *count) {
+  scale_row_default(&g_rows[ROW_SCALE_AT]);
+  *count = COUNT(g_rows);
+  return g_rows;
+}
 const OverlayGameInfo *overlay_game_info(void) { return &g_info; }
 const OverlayControl *overlay_game_controls(int *count) { *count = COUNT(g_controls); return g_controls; }
 const char *const *overlay_game_about(void) { return g_about; }
