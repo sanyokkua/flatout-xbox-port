@@ -99,5 +99,3 @@ void apple_window_resize(void *nswindow, int width_pt, int height_pt)
     [w setContentSize:NSMakeSize(width_pt, height_pt)];
     [w center];
 }
-    @autoreleasepool {     /* called from the C event loop once a second: its temporaries go with each call */
-    }
