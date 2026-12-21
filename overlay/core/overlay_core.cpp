@@ -105,6 +105,7 @@ void set_value(const OverlayRow *r, int choice, bool save);
 
 void do_reset() {
   Core &c = C();
+  c.rows = overlay_game_rows(&c.nrows);   // the game may set a default now (Resolution Scale: the display's best step)
   for (int i = 0; i < c.nrows; i++) {
     const OverlayRow &r = c.rows[i];
     if (r.n > 0 && (r.key || r.set)) set_value(&r, r.def, false);
@@ -933,6 +934,9 @@ __attribute__((weak)) void overlay_host_open_folder(const char *path) {
   std::thread([pid] { int status; waitpid(pid, &status, 0); }).detach();   // reap it: no zombie
 }
 
+__attribute__((weak)) int overlay_host_display_pixels(int *, int *) { return 0; }   // unknown display
+__attribute__((weak)) void overlay_host_cursor(int) {}                          // SDL_ShowCursor alone
+
 }  // extern "C"
 
 ov::InputMap *overlay_input_map(void) { return &core().map; }
@@ -940,6 +944,11 @@ ov::InputMap *overlay_input_map(void) { return &core().map; }
 void overlay_set_dead_zone(float zone) {
   std::lock_guard<std::mutex> g(core().lock);
   core().map.dead_zone = zone;
+}
+
+void overlay_set_stick_range(int on) {
+  std::lock_guard<std::mutex> g(core().lock);
+  core().map.stick_range = on != 0;
 }
 
 int overlay_input_read(ov::ConsoleValue *out) {
