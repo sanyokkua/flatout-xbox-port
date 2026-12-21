@@ -606,3 +606,18 @@ the row table while the render thread reads it (an int written with the same val
 not `RECOMP_WIDESCREEN=0` (a debug variable); a game started by a relative path is not seen by `game_running`, and one
 started in the second between Finish's check and the swap is not either; a Stop already armed with SIGKILL could still
 land after Finish began if the app's callback is late.
+
+### Owner race recordings on 0.1.2 (2026-12-21): replays not identical yet
+
+The owner recorded one session per game with `tools/record_play.sh` on the 0.1.2 build and played them without issue.
+Replayed with the same build on a quiet Mac:
+
+- **FlatOut:** identical through the whole first race, up to tick line 14297; there the recording starts a second race
+  and the replay is still in the first. FlatOut's menus are replayed by the time since the previous press (they follow
+  the Mac's clock), so a later race start can be missed. Not a game fault.
+- **FlatOut 2:** leaves the recording at tick line 34, in the first race: every car's position and speed fields match,
+  but the cars' objects sit 0x1000 bytes higher in guest memory in the replay. Something in the menus before the race
+  allocated differently (a host-timed path in the front end, or a press counted on a different pad read). Not found.
+
+Open (proof tooling only): time FlatOut's menu presses from game events, and find the FlatOut 2 front-end allocation
+difference. The recordings are kept outside the repo for that work.
