@@ -3,13 +3,15 @@
 # Copyright (c) 2026 sanyokkua and contributors
 """Carries the settings of FlatOut / FlatOut 2 0.1.0 and 0.1.1 over to 0.1.2, once.
 
-    /usr/bin/python3 -IB mac/migrate_settings.py <player folder>/player <version of the app being replaced>
+    /usr/bin/python3 -IB mac/migrate_settings.py [--mark] <player folder>/player <version of the app being replaced>
 
-The install script runs it after the new app is in place, with the old app's version ("" when there was none); it
-prints LOG lines (the installer's protocol). It does nothing unless player/settings.ini exists and the replaced app is
-older than 0.1.2 or an earlier run left its pending mark: the swap has put the 0.1.2 app in place before this runs, so
-the replaced version alone would never let a failed run try again. The mark (settings-migrate.pending) is written
-first and removed only once the new file is in place; a failure exits 1 with a LOG line.
+The install script runs it with --mark before the app swap and without it after, with the old app's version ("" when
+there was none); it prints LOG lines (the installer's protocol). It does nothing unless player/settings.ini exists and
+the replaced app is older than 0.1.2 or an earlier run left its pending mark. The swap puts the 0.1.2 app in place
+before the change, so the replaced version alone would never let a failed run try again: the mark
+(settings-migrate.pending: the old version and a hash of the 0.1.x file) is written before the swap and removed only
+once the new file is in place. A retry changes the file only while it is still the one marked: a file the 0.1.2 game
+has written since holds the player's own choices, and stays as it is. A failure exits 1 with a LOG line.
 
 0.1.x has the same keys and values as 0.1.2, so every setting stays as it is, but one: 0.1.x wrote every row's value
 as soon as the player changed any row, so its Resolution Scale value 200 (FO1_SCALE / FO2_SCALE) is the fixed 0.1.x
@@ -17,6 +19,7 @@ default 2x as often as a choice. From 0.1.2 the first-run step follows the displ
 line is left out: the game starts at the display's best step. Any other scale the player chose is kept. The old file is
 kept as settings-0.1.ini (an existing one is never replaced). Python 3.9 standard library only.
 """
+import hashlib
 import os
 import sys
 
@@ -49,25 +52,61 @@ def migrate_lines(lines):
     return kept, dropped
 
 
+def _digest(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _read_mark(pending):
+    """(old version, hash of the marked file) from a pending mark."""
+    with open(pending, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    return (lines[0].strip() if lines else ""), (lines[1].strip() if len(lines) > 1 else "")
+
+
+def _write_mark(pending, old_version, text):
+    tmp = pending + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(f"{old_version}\n{_digest(text)}\n")
+    os.replace(tmp, pending)
+
+
+def mark(player, old_version):
+    """Before the swap: the pending mark for an upgrade from 0.1.x (the change itself runs after the swap)."""
+    v = version(old_version) if old_version else None
+    path = os.path.join(player, OLD_FILE)
+    if v is None or v >= FIRST_NEW or not os.path.exists(path):
+        return 0
+    try:
+        with open(path, encoding="utf-8") as f:
+            _write_mark(os.path.join(player, PENDING), old_version, f.read())
+    except OSError as e:
+        print(f"LOG The settings of {old_version} could not be marked for the upgrade ({e.strerror or e}).")
+        return 1
+    return 0
+
+
 def migrate(player, old_version):
     v = version(old_version) if old_version else None
     path = os.path.join(player, OLD_FILE)
     pending = os.path.join(player, PENDING)
-    if (v is None or v >= FIRST_NEW) and not os.path.exists(pending):
+    retry = v is None or v >= FIRST_NEW             # the replaced app is not 0.1.x: only a mark from before
+    if retry and not os.path.exists(pending):
         return 0
     if not os.path.exists(path):
         if os.path.exists(pending):
             os.remove(pending)
         return 0
     try:
-        if v is None or v >= FIRST_NEW:            # a retry: the version the first try replaced
-            with open(pending, encoding="utf-8") as f:
-                old_version = f.read().strip()
-        else:
-            with open(pending, "w", encoding="utf-8") as f:
-                f.write(f"{old_version}\n")
         with open(path, encoding="utf-8") as f:
             text = f.read()
+        if retry:
+            old_version, digest = _read_mark(pending)
+            if digest != _digest(text):             # written by 0.1.2 since: the player's own file now
+                os.remove(pending)
+                print(f"LOG The settings were changed by this version since the last install; kept as they are.")
+                return 0
+        else:
+            _write_mark(pending, old_version, text)
         kept, dropped = migrate_lines(text.splitlines(keepends=True))
         backup = os.path.join(player, BACKUP)
         if dropped:
@@ -92,8 +131,10 @@ def migrate(player, old_version):
 
 
 def main(argv):
+    if len(argv) == 4 and argv[1] == "--mark":
+        return mark(argv[2], argv[3])
     if len(argv) != 3:
-        print("usage: migrate_settings.py <player folder>/player <old app version>", file=sys.stderr)
+        print("usage: migrate_settings.py [--mark] <player folder>/player <old app version>", file=sys.stderr)
         return 2
     return migrate(argv[1], argv[2])
 

@@ -77,6 +77,34 @@ class Migrate(unittest.TestCase):
         self.assertNotIn("FO1_SCALE", self.read())
 
 
+    def test_a_retry_leaves_a_file_written_since(self):
+        """The 0.1.2 game ran between the failed try and the next install and wrote its own file: a 2x in it may be
+        the player's choice now, so it stays, and the mark goes."""
+        self.write(OLD_FO1)
+        os.mkdir(self.ini + ".migrate.tmp")
+        self.assertEqual(run(self.player, "0.1.1")[0], 1)
+        os.rmdir(self.ini + ".migrate.tmp")
+        self.write("; FlatOut\nFO1_SCALE=200\n")             # as 0.1.2 writes it: only the choices
+        rc, out = run(self.player, "0.1.2")
+        self.assertEqual(rc, 0)
+        self.assertTrue(out and "kept as they are" in out[0], out)
+        self.assertEqual(self.read(), "; FlatOut\nFO1_SCALE=200\n")
+        self.assertFalse(os.path.exists(os.path.join(self.player, "settings-migrate.pending")))
+
+    def test_mark_before_the_swap(self):
+        self.write(OLD_FO1)
+        r = subprocess.run([sys.executable, "-IB", SCRIPT, "--mark", self.player, "0.1.1"], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+        self.assertEqual(self.read(), OLD_FO1)                   # nothing changed yet
+        self.assertTrue(os.path.exists(os.path.join(self.player, "settings-migrate.pending")))
+        rc, _ = run(self.player, "0.1.2")                       # the change never ran after the swap
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.read(), OLD_FO1.replace("FO1_SCALE=200\n", ""))
+        for v in ("0.1.2", ""):                                  # nothing is marked for a version that needs nothing
+            r = subprocess.run([sys.executable, "-IB", SCRIPT, "--mark", self.player, v], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0)
+        self.assertEqual(sorted(os.listdir(self.player)), ["settings-0.1.ini", "settings.ini"])
+
     def test_a_failed_write_after_the_backup_is_retried_next_time(self):
         """The upgrade's gate is the replaced app's version, and the swap has put 0.1.2 in place before the
         migration runs: a failure must leave a pending mark, so the next install (old version now 0.1.2) does it,
@@ -100,15 +128,13 @@ class Migrate(unittest.TestCase):
         self.assertEqual(run(self.player, "0.1.2"), (0, []))  # and then once only: a 0.1.2 player's own 2x stays
         self.assertEqual(self.read(), OLD_FO1)
 
-    def test_a_failed_read_is_retried_next_time(self):
+    def test_a_failed_read_is_logged(self):
         self.write(OLD_FO1)
         os.chmod(self.ini, 0)
         self.addCleanup(os.chmod, self.ini, 0o644)
         rc, out = run(self.player, "0.1.0")
         self.assertEqual(rc, 1, out)
-        os.chmod(self.ini, 0o644)
-        self.assertEqual(run(self.player, "0.1.2")[0], 0)
-        self.assertNotIn("FO1_SCALE", self.read())
+        self.assertTrue(out and out[0].startswith("LOG "), out)
 
 
 if __name__ == "__main__":

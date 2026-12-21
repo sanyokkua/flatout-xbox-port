@@ -165,6 +165,7 @@ step_finish() {
   [ -d "$PORT_WORK/app.new" ] || fail "The new app was not built."
   local old_version
   old_version="$(app_version "$PORT_APP")"
+  migrate_settings --mark "$old_version"   # before the swap: a change that fails after it is tried again next time
   swap_app
   migrate_settings "$old_version"
   # the signals stay ignored to the end of the script: Finish is the last step, and a Stop sent just before it began
@@ -186,13 +187,15 @@ player_root() {
 
 # 0.1.0 and 0.1.1 wrote every setting once any changed, so their Resolution Scale value may be only the old fixed 2x:
 # mac/migrate_settings.py leaves that one out once, when the app it replaced is older than 0.1.2, so the game starts at
-# the display's best step. Saves and the folder layout are the same as 0.1.x's. A failure is only logged; the script
-# leaves a pending mark in the player folder, so the next install tries again (the old version is then 0.1.2).
-migrate_settings() {
-  local root
-  root="$(player_root)" || { echo "LOG The player folder is unknown; the earlier settings were not looked at."; return 0; }
+# the display's best step. Saves and the folder layout are the same as 0.1.x's. A failure is only logged: the mark
+# written before the swap (--mark) stays in the player folder, so the next install tries again (the old version is
+# then 0.1.2), as long as the file is still the marked one.
+migrate_settings() {     # [--mark] <old version>
+  local root mark=()
+  [ "$1" = --mark ] && { mark=(--mark); shift; }
+  root="$(player_root)" || { [ -n "${mark[*]-}" ] || echo "LOG The player folder is unknown; the earlier settings were not looked at."; return 0; }
   [ -d "$root/player" ] || return 0
-  /usr/bin/python3 -IB "$PORT_KIT/mac/migrate_settings.py" "$root/player" "$1" ||
+  /usr/bin/python3 -IB "$PORT_KIT/mac/migrate_settings.py" ${mark[@]+"${mark[@]}"} "$root/player" "$1" ||
     echo "LOG The earlier settings could not be looked at; the game keeps them as they were for now."
   return 0
 }

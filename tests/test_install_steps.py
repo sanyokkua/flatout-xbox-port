@@ -251,6 +251,22 @@ class SettingsFromOldVersion(Base):
         self.assertEqual(bash("step_finish", self.env)[0], 0)   # replaces the 0.1.2 app the first try put in
         self.assertEqual(read(self.ini), "RECOMP_VOLUME=60\n")
 
+    def test_the_mark_is_written_before_the_swap(self):
+        """A run that ends after the swap but before the change (power off) leaves the mark: the next install
+        changes the file."""
+        write(os.path.join(self.env["PORT_APP"], "Contents", "Info.plist"), self.plist("0.1.1"))
+        code = ('eval "real_migrate() $(declare -f migrate_settings | tail -n +2)"; '
+                'migrate_settings() { [ "$1" = --mark ] && real_migrate "$@"; return 0; }; step_finish')
+        self.assertEqual(bash(code, self.env)[0], 0)
+        player = os.path.dirname(self.ini)
+        self.assertTrue(os.path.exists(os.path.join(player, "settings-migrate.pending")))
+        self.assertEqual(read(self.ini), "FO1_SCALE=200\nRECOMP_VOLUME=60\n")
+        write(os.path.join(self.env["PORT_WORK"], "app.new", "Contents", "Info.plist"), self.plist("0.1.2"))
+        self.assertEqual(bash("step_finish", self.env)[0], 0)  # replaces the 0.1.2 app the cut-short run put in
+        self.assertEqual(read(self.ini), "RECOMP_VOLUME=60\n")
+        self.assertFalse(os.path.exists(os.path.join(player, "settings-migrate.pending")))
+
+
 class GameRunning(Base):
     """The settings change only while the game is not running (it writes them on quit): the install refuses at its
     start and before the swap, and waits (Stop still works) at the end of the app step. Only the app being replaced
@@ -339,7 +355,8 @@ class FinishIsWhole(Base):
     def test_a_stop_signal_at_the_start_of_finish_is_ignored(self):
         write(os.path.join(self.env["PORT_WORK"], "app.new", "new.txt"), "n")
         write(os.path.join(self.env["PORT_APP"], "old.txt"), "o")
-        code = 'find() { kill -TERM $$; command find "$@"; }; migrate_settings() { echo "LOG settings"; }; step_finish'
+        code = ('find() { kill -TERM $$; command find "$@"; }; '
+                'migrate_settings() { [ "$1" = --mark ] || echo "LOG settings"; }; step_finish')
         rc, out = bash(code, self.env)
         self.assertEqual(rc, 0, out)
         self.assertEqual(os.listdir(self.env["PORT_APP"]), ["new.txt"])
@@ -358,7 +375,7 @@ class FinishIsWhole(Base):
     def test_a_stop_signal_right_after_the_swap_is_ignored(self):
         write(os.path.join(self.env["PORT_WORK"], "app.new", "new.txt"), "n")
         write(os.path.join(self.env["PORT_APP"], "old.txt"), "o")
-        code = 'migrate_settings() { kill -TERM $$; echo "LOG settings"; }; step_finish'
+        code = 'migrate_settings() { [ "$1" = --mark ] && return 0; kill -TERM $$; echo "LOG settings"; }; step_finish'
         rc, out = bash(code, self.env)
         self.assertEqual(rc, 0, out)
         self.assertEqual(out[-1], "LOG settings")
