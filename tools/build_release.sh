@@ -23,7 +23,8 @@ TPL=engine/xboxrecomp/templates/runtime
 if [[ ! -f "$GEN/recomp_dispatch.c" ]] || ! cmp -s "$GEN/recomp_types.h" "$TPL/recomp_types.h" ||
    ! cmp -s "$GEN/recomp_cpu.h" "$TPL/recomp_cpu.h" || [[ "$GEN/recomp_cpu.h" -nt "$GEN/recomp_dispatch.c" ]]; then
   [[ -n "${GAME_XBE:-}" && -f "$GAME_XBE" ]] || { echo "build_release: no lift of $ID for this engine: set GAME_XBE to the game's default.xbe" >&2; exit 1; }
-  PYTHON="$ROOT/.venv/bin/python3" engine/tools/regen.sh "$ID"
+  PYTHON="$ROOT/.venv/bin/python3" engine/tools/regen.sh "$ID" || exit 1
+  touch "$GEN/recomp_dispatch.c"   # a finished lift: newer than its headers even when the translator kept it unchanged
 fi
 mkdir -p build; "$ROOT/.venv/bin/python3" tools/stubcheck.py "$ID" > build/stubcheck.log ||
   { grep -E " (BOUNDARY|code) " build/stubcheck.log; tail -1 build/stubcheck.log; exit 1; }
