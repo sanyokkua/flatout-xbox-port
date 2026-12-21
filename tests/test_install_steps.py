@@ -239,5 +239,130 @@ class SettingsFromOldVersion(Base):
         self.assertEqual(read(self.ini), "FO1_SCALE=200\nRECOMP_VOLUME=60\n")
 
 
+    def test_a_failed_change_is_retried_by_the_next_install(self):
+        write(os.path.join(self.env["PORT_APP"], "Contents", "Info.plist"), self.plist("0.1.1"))
+        os.mkdir(self.ini + ".migrate.tmp")         # the new settings file cannot be written
+        rc, out = bash("step_finish", self.env)
+        self.assertEqual(rc, 0, out)                # only logged: the new app is in place
+        self.assertTrue(any("could not be changed" in l for l in out), out)
+        self.assertEqual(read(self.ini), "FO1_SCALE=200\nRECOMP_VOLUME=60\n")
+        os.rmdir(self.ini + ".migrate.tmp")
+        write(os.path.join(self.env["PORT_WORK"], "app.new", "Contents", "Info.plist"), self.plist("0.1.2"))
+        self.assertEqual(bash("step_finish", self.env)[0], 0)   # replaces the 0.1.2 app the first try put in
+        self.assertEqual(read(self.ini), "RECOMP_VOLUME=60\n")
+
+class GameRunning(Base):
+    """The settings change only while the game is not running (it writes them on quit): the install refuses at its
+    start and before the swap, and waits (Stop still works) at the end of the app step. Only the app being replaced
+    counts: FlatOut 2 running does not hold up a FlatOut install."""
+
+    def setUp(self):
+        super().setUp()
+        kit = os.path.join(self.t, "kit")
+        write(os.path.join(kit, "games", "flatout", "game.json"), '{"title": "FlatOut"}')
+        self.env = dict(self.env, PORT_KIT=kit, PORT_GAME="flatout",
+                        PORT_APP=os.path.join(self.t, "apps", "FlatOut.app"))
+        self.procs = []
+        self.addCleanup(self.stop_all)
+
+    def stop_all(self):
+        for p in self.procs:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+
+    def start_game(self, seconds=30, app=None):
+        """A process run from inside an installed app, as the game is."""
+        exe = os.path.join(app or self.env["PORT_APP"], "Contents", "MacOS", "game")
+        if not os.path.exists(exe):                # a small program of our own (a copied system one is not run)
+            os.makedirs(os.path.dirname(exe), exist_ok=True)
+            src = os.path.join(self.t, "game.c")
+            write(src, "#include <stdlib.h>\n#include <unistd.h>\nint main(int c, char **v) { sleep(atoi(v[1])); return 0; }\n")
+            subprocess.run(["/usr/bin/clang", "-o", exe, src], check=True)
+        p = subprocess.Popen([exe, str(seconds)])
+        self.procs.append(p)
+        return p
+
+    def test_game_running_sees_only_this_app(self):
+        self.assertEqual(bash("game_running", self.env)[0], 1)
+        p = self.start_game()
+        self.assertEqual(bash("game_running", self.env)[0], 0)
+        other = dict(self.env, PORT_APP=os.path.join(self.t, "apps", "FlatOut 2.app"), PORT_GAME="flatout2")
+        os.makedirs(other["PORT_APP"])
+        self.assertEqual(bash("game_running", other)[0], 1)    # the other game's app, whose name starts the same
+        p.kill(); p.wait()
+        self.assertEqual(bash("game_running", self.env)[0], 1)
+        self.start_game(app=other["PORT_APP"])                  # FlatOut 2 runs: FlatOut's install goes on
+        self.assertEqual(bash("game_running", self.env)[0], 1)
+        self.assertEqual(bash("game_running", other)[0], 0)
+
+    def test_the_disc_step_refuses_while_the_game_runs(self):
+        self.start_game()
+        for mode in ("rebuild", "install"):
+            rc, out = bash("step_disc", dict(self.env, PORT_MODE=mode))
+            self.assertEqual(rc, 1)
+            self.assertTrue(out[0].startswith("ERROR ") and "Quit FlatOut first" in out[0], out)
+
+    def test_finish_refuses_before_the_swap_and_changes_nothing(self):
+        write(os.path.join(self.env["PORT_WORK"], "app.new", "new.txt"), "n")
+        ini = os.path.join(self.env["HOME"], "Library", "Application Support", "FlatOut", "player", "settings.ini")
+        write(ini, "FO1_SCALE=200\n")
+        self.start_game()
+        rc, out = bash("step_finish", self.env)
+        self.assertEqual(rc, 1)
+        self.assertTrue(any(l.startswith("ERROR ") and "Quit FlatOut" in l for l in out), out)
+        self.assertFalse([l for l in out if l.startswith("CREATED")])
+        self.assertTrue(os.path.exists(os.path.join(self.env["PORT_APP"], "Contents", "MacOS", "game")))   # the old app
+        self.assertEqual(read(ini), "FO1_SCALE=200\n")
+        self.assertTrue(os.path.exists(os.path.join(self.env["PORT_WORK"], "app.new", "new.txt")))
+
+    def test_the_wait_ends_when_the_game_quits(self):
+        self.start_game(2)
+        rc, out = bash("wait_for_game", dict(self.env, PORT_GAME_WAIT="20"))
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(out and out[0].startswith("PROGRESS ") and "Quit FlatOut" in out[0], out)
+
+    def test_the_wait_gives_up_with_a_plain_error(self):
+        self.start_game()
+        rc, out = bash("wait_for_game", dict(self.env, PORT_GAME_WAIT="2"))
+        self.assertEqual(rc, 1)
+        self.assertTrue(out[-1].startswith("ERROR ") and "Quit FlatOut" in out[-1], out)
+
+    def test_no_game_no_wait(self):
+        self.assertEqual(bash("wait_for_game", self.env), (0, []))
+
+
+class FinishIsWhole(Base):
+    """Finish is the commit: a Stop signal anywhere in it is ignored (the app does not send one there, but one sent
+    just before can arrive), so it never ends between the swap and the settings change."""
+
+    def test_a_stop_signal_at_the_start_of_finish_is_ignored(self):
+        write(os.path.join(self.env["PORT_WORK"], "app.new", "new.txt"), "n")
+        write(os.path.join(self.env["PORT_APP"], "old.txt"), "o")
+        code = 'find() { kill -TERM $$; command find "$@"; }; migrate_settings() { echo "LOG settings"; }; step_finish'
+        rc, out = bash(code, self.env)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(os.listdir(self.env["PORT_APP"]), ["new.txt"])
+        self.assertEqual(out, ["CREATED " + self.env["PORT_APP"], "LOG settings"])
+
+    def test_a_stop_signal_after_finish_is_ignored_to_the_end(self):
+        """Finish is the last step: a Stop signal that arrives after it (one sent just before it began) must not end
+        the script between the swap and its DONE line."""
+        write(os.path.join(self.env["PORT_WORK"], "app.new", "new.txt"), "n")
+        os.makedirs(os.path.dirname(self.env["PORT_APP"]))   # the installer makes the app's folder
+        code = 'migrate_settings() { :; }; run_step finish; kill -TERM $$; echo "still here"'
+        rc, out = bash(code, self.env)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out[-2:], ["DONE finish", "still here"])
+
+    def test_a_stop_signal_right_after_the_swap_is_ignored(self):
+        write(os.path.join(self.env["PORT_WORK"], "app.new", "new.txt"), "n")
+        write(os.path.join(self.env["PORT_APP"], "old.txt"), "o")
+        code = 'migrate_settings() { kill -TERM $$; echo "LOG settings"; }; step_finish'
+        rc, out = bash(code, self.env)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out[-1], "LOG settings")
+
+
 if __name__ == "__main__":
     unittest.main()
