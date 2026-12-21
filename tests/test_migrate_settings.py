@@ -77,5 +77,39 @@ class Migrate(unittest.TestCase):
         self.assertNotIn("FO1_SCALE", self.read())
 
 
+    def test_a_failed_write_after_the_backup_is_retried_next_time(self):
+        """The upgrade's gate is the replaced app's version, and the swap has put 0.1.2 in place before the
+        migration runs: a failure must leave a pending mark, so the next install (old version now 0.1.2) does it,
+        and then once only."""
+        self.write(OLD_FO1)
+        os.mkdir(self.ini + ".migrate.tmp")         # the new file cannot be written
+        rc, out = run(self.player, "0.1.1")
+        self.assertEqual(rc, 1)
+        self.assertTrue(out and out[0].startswith("LOG The settings of 0.1.1 could not be changed"), out)
+        self.assertEqual(self.read(), OLD_FO1)
+        self.assertEqual(self.read("settings-0.1.ini"), OLD_FO1)
+        os.rmdir(self.ini + ".migrate.tmp")
+        rc, out = run(self.player, "0.1.2")         # the next install replaces the 0.1.2 app the failed one put in
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(out), 1, out)
+        self.assertTrue(out[0].startswith("LOG The settings of 0.1.1 are kept; FO1_SCALE"), out)
+        self.assertEqual(self.read(), OLD_FO1.replace("FO1_SCALE=200\n", ""))
+        self.assertEqual(self.read("settings-0.1.ini"), OLD_FO1)
+        self.assertEqual(sorted(os.listdir(self.player)), ["settings-0.1.ini", "settings.ini"])   # no mark left
+        self.write(OLD_FO1)
+        self.assertEqual(run(self.player, "0.1.2"), (0, []))  # and then once only: a 0.1.2 player's own 2x stays
+        self.assertEqual(self.read(), OLD_FO1)
+
+    def test_a_failed_read_is_retried_next_time(self):
+        self.write(OLD_FO1)
+        os.chmod(self.ini, 0)
+        self.addCleanup(os.chmod, self.ini, 0o644)
+        rc, out = run(self.player, "0.1.0")
+        self.assertEqual(rc, 1, out)
+        os.chmod(self.ini, 0o644)
+        self.assertEqual(run(self.player, "0.1.2")[0], 0)
+        self.assertNotIn("FO1_SCALE", self.read())
+
+
 if __name__ == "__main__":
     unittest.main()
