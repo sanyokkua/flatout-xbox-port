@@ -47,6 +47,35 @@ int main(void)
     CHECK(sl_us_vblanks(1001000000u, &rest) == 60000 && rest == 0);   /* 1001 s */
     CHECK(sl_us_vblanks(16684, &rest) == 1 && rest == 0);
     CHECK(sl_us_vblanks(16683, &rest) == 0 && rest == 16683);
+    {   /* pad replay lines: 2n hex digits for n bytes, anything else is refused, never half-read */
+        uint8_t b[3] = { 0xEE, 0xEE, 0xEE };
+        CHECK(sl_hex_bytes("00FfA5", b, 3) && b[0] == 0x00 && b[1] == 0xFF && b[2] == 0xA5);
+        CHECK(!sl_hex_bytes("00FZA5", b, 3));
+        CHECK(!sl_hex_bytes("00FF", b, 3));      /* short */
+        CHECK(!sl_hex_bytes("0 FFA5", b, 3));
+        CHECK(!sl_hex_bytes("-1FFA5", b, 3));
+    }
+    {   /* whole pad replay rows: "frame race hex36 [race_no]"; a bad or out-of-range number refuses the row */
+        unsigned long long fr = 0;
+        long race = 0, race_no = 7;
+        uint8_t pad[18];
+        const char *hex = "000102030405060708090a0b0c0d0e0f1011";
+        char row[160];
+        snprintf(row, sizeof row, "12 -1 %s\n", hex);
+        CHECK(sl_pad_row(row, &fr, &race, &race_no, pad) && fr == 12 && race == -1 && race_no == 0 && pad[17] == 0x11);
+        snprintf(row, sizeof row, "12 30 %s 3\n", hex);
+        CHECK(sl_pad_row(row, &fr, &race, &race_no, pad) && race == 30 && race_no == 3);
+        snprintf(row, sizeof row, "12 30 %s\n", "0001");
+        CHECK(!sl_pad_row(row, &fr, &race, &race_no, pad));                       /* short pad */
+        snprintf(row, sizeof row, "99999999999999999999999 30 %s\n", hex);
+        CHECK(!sl_pad_row(row, &fr, &race, &race_no, pad));                       /* frame overflows */
+        snprintf(row, sizeof row, "12 99999999999999999999999 %s\n", hex);
+        CHECK(!sl_pad_row(row, &fr, &race, &race_no, pad));                       /* race overflows */
+        snprintf(row, sizeof row, "12 30 %s x\n", hex);
+        CHECK(!sl_pad_row(row, &fr, &race, &race_no, pad));                       /* junk race_no */
+        CHECK(!sl_pad_row("\n", &fr, &race, &race_no, pad));
+        CHECK(!sl_pad_row("-3 30 000102030405060708090a0b0c0d0e0f1011\n", &fr, &race, &race_no, pad));
+    }
     if (fails)
         return 1;
     printf("fo1_lock ok\n");

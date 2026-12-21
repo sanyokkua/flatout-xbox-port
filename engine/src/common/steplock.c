@@ -425,37 +425,71 @@ static void pad_parse(void)
 /* record / replay */
 typedef struct { unsigned long long frame; long race; uint8_t pad[18]; } PadRec;
 static PadRec *s_play;
-static size_t s_play_n, s_play_i;
+static size_t s_play_n, s_play_i, s_play_cap;
 static int s_play_on = -1;
 
 static void replay_load(void)
 {
     const char *f = getenv(ENV("PAD_REPLAY"));
     FILE *in = f && *f ? fopen(f, "r") : NULL;
-    unsigned long long fr;
-    long race;
-    char hex[64];
+    char line[256];
+    size_t lineno = 0;
+    int cut = 0;
     s_play_on = 0;
     if (!in)
         return;
-    while (fscanf(in, "%llu %ld %63s", &fr, &race, hex) == 3) {
-        PadRec *r;
-        int i;
-        if (strlen(hex) != 36)
-            continue;
-        s_play = realloc(s_play, (s_play_n + 1) * sizeof *s_play);
-        r = &s_play[s_play_n++];
-        r->frame = fr;
-        r->race = race;
-        for (i = 0; i < 18; i++) {
-            unsigned b;
-            sscanf(hex + 2 * i, "%2x", &b);
-            r->pad[i] = (uint8_t)b;
+    /* A replay is worth something only while it is the recording: a bad row (it would shift every later change,
+     * the next one applied early), a row longer than a row, a read error or running out of memory drops the whole
+     * replay and says so. A last row with no line end -- a recording cut off mid-write -- is left out even when
+     * it parses. */
+    while (fgets(line, sizeof line, in)) {
+        PadRec r;
+        long race_no;                          /* a row may carry one (other ports); not used here */
+        size_t len = strlen(line);
+        int whole = len && line[len - 1] == '\n';
+        lineno++;
+        if (!whole && !feof(in)) {
+            fprintf(stderr, "[lock] pad replay %s: line %zu is too long; replay off\n", f, lineno);
+            s_play_n = 0;
+            break;
         }
+        if (line[strspn(line, " \t\r\n")] == '\0')
+            continue;                          /* blank */
+        if (!whole) {
+            cut = 1;                           /* the last bytes, cut off */
+            break;
+        }
+        if (!sl_pad_row(line, &r.frame, &r.race, &race_no, r.pad)) {
+            fprintf(stderr, "[lock] pad replay %s: line %zu is not a pad row; replay off\n", f, lineno);
+            s_play_n = 0;
+            break;
+        }
+        if (s_play_n == s_play_cap) {          /* doubling, and the old array kept if the system says no */
+            size_t cap = s_play_cap ? 2 * s_play_cap : 1024;
+            PadRec *grown = cap <= SIZE_MAX / sizeof *s_play ? realloc(s_play, cap * sizeof *s_play) : NULL;
+            if (!grown) {
+                fprintf(stderr, "[lock] pad replay: out of memory after %zu changes; replay off\n", s_play_n);
+                s_play_n = 0;
+                break;
+            }
+            s_play = grown;
+            s_play_cap = cap;
+        }
+        s_play[s_play_n++] = r;
+    }
+    if (ferror(in)) {
+        fprintf(stderr, "[lock] pad replay %s: read error; replay off\n", f);
+        s_play_n = 0;
     }
     fclose(in);
+    if (!s_play_n) {
+        free(s_play);
+        s_play = NULL;
+        s_play_cap = 0;
+    }
     s_play_on = s_play_n > 0;
-    fprintf(stderr, "[lock] pad replay %s: %zu changes\n", f, s_play_n);
+    fprintf(stderr, "[lock] pad replay %s: %zu changes%s\n", f, s_play_n,
+            cut && s_play_n ? " (a cut-off last row left out)" : "");
 }
 
 /* XINPUT_GAMEPAD at state+4: +0 buttons (word), +2 eight analog buttons, +10 four sticks (short). */
