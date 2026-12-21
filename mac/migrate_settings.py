@@ -26,10 +26,10 @@ OLD_DEFAULTS = {"FO1_SCALE": "200", "FO2_SCALE": "200"}   # 0.1.x defaults that 
 
 def version(text):
     """(0, 1, 1) from "0.1.1"; None when it is not a plain dotted version."""
-    try:
-        return tuple(int(p) for p in text.strip().split("."))
-    except ValueError:
+    parts = text.strip().split(".")
+    if not all(p.isascii() and p.isdigit() for p in parts):
         return None
+    return tuple(int(p) for p in parts)
 
 
 def migrate_lines(lines):

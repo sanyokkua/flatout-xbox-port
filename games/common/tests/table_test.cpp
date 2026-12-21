@@ -133,14 +133,14 @@ int main() {
     CHECK(row_value(find("Resolution Scale")) == 1);
     CHECK(nv2a_vk_scale_pct == 150);
     // Reset all goes back to the first-run step for the default Picture (4:3), also when the game runs at another one:
-    // a 2560x1440 display is 1440 lines at 4:3: 3x.
-    g_disp_w = 2560; g_disp_h = 1440;
+    // a 1600x1200 display is 1200 lines at 4:3: 2.5x (at 16:9 it would be 900 lines: 2x).
+    g_disp_w = 1600; g_disp_h = 1200;
     setenv("RECOMP_SCREEN", "fit", 1);
     menu_open();
     core().sec = OV_OTHER; core().zone = ZONE_ROWS;
     core().item = (int)items(OV_OTHER).size() - 1;
     act(ACT_ACCEPT);                                        // All settings: Reset to default
-    CHECK(std::to_string(nv2a_vk_scale_pct) == capped(300));
+    CHECK(std::to_string(nv2a_vk_scale_pct) == capped(250));
     menu_close();
     unsetenv("RECOMP_SCREEN");
   }

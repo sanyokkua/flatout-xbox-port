@@ -59,7 +59,7 @@ class Migrate(unittest.TestCase):
         self.assertEqual(self.read(), "; FlatOut 2\nRECOMP_GAMMA=modern\n")
 
     def test_nothing_for_a_new_or_unknown_version_or_no_old_app(self):
-        for v in ("0.1.2", "0.2.0", "1.0", "", "dev"):
+        for v in ("0.1.2", "0.2.0", "1.0", "", "dev", "0.1.-2", "0.1.0_1", "0..1"):
             self.write(OLD_FO1)
             rc, out = run(self.player, v)
             self.assertEqual((rc, out), (0, []), v)
