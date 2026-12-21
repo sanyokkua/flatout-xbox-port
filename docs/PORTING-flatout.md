@@ -587,7 +587,11 @@ wait for the race screen), not to the game.
 code); installer `test.sh` 143 tests passed; repo Python tests 153 passed (3 skipped; each new install/migrate test
 failed before); fresh relift of both games byte-identical to main's, stubcheck 0 real code (86 / 56 stubs); both
 recordings replayed identical without load; 75 s smoke of each game OK, the dumps looked at (FlatOut's name entry
-and FlatOut 2's car shop, both 3200×2400 = the first-run 5x on this display, correct).
+and FlatOut 2's car shop, both 3200×2400 = the first-run 5x on this display, correct). A new DMG (`tools/make_dmg.sh`, 6.9 MB,
+VERSION 0.1.2, `dmg_no_game_code` PASS) installed headless into a throwaway HOME (FlatOut 202 s, FlatOut 2 225 s,
+both "done"); each installed app started twice for 30 s with nothing changed (smoke timer, clean exit): `settings.ini`
+holds only its title line ("; FlatOut", "; FlatOut 2"), no scale line. `tools/publish_check.sh` PASS,
+`tests/shared_neutral.sh` ok.
 
 **Codex review** (gpt-6.2-sol, high; a second one of the migration fix). Fixed: the pending mark is written before the
 swap (a run cut short after the swap is retried too); the change, the first one and every retry, happens only while the
