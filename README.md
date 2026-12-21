@@ -9,7 +9,7 @@ Silicon Macs. One repository and one installer for both games.
 [Known issues](#known-issues-and-limits) · [How it works](#how-it-works) · [Build from source](#build-from-source) ·
 [Changelog](CHANGELOG.md)
 
-**FlatOut and FlatOut 2: version 0.1.1** (2026-12-20), one installer for both. Experimental, worked on when time allows; **not actively
+**FlatOut and FlatOut 2: version 0.1.2** (not released yet; 0.1.1 is the latest release), one installer for both. Experimental, worked on when time allows; **not actively
 supported**. You need your own disc image; this repository holds no game code or data.
 
 ## Contents
@@ -87,8 +87,8 @@ fixed: [docs/PORTING-flatout2.md](docs/PORTING-flatout2.md)):
 
 | Game | State |
 |---|---|
-| FlatOut (Xbox, USA) | **0.1.1**, released 2026-12-20 |
-| FlatOut 2 (Xbox, USA/Europe) | **0.1.1**, released 2026-12-20 |
+| FlatOut (Xbox, USA) | **0.1.2** in test (0.1.1 released 2026-12-20) |
+| FlatOut 2 (Xbox, USA/Europe) | **0.1.2** in test (0.1.1 released 2026-12-20) |
 
 Only the **USA Xbox disc** of FlatOut and the **USA/Europe Xbox disc** of FlatOut 2 (title id 454D0020) work. Only Apple
 Silicon Macs.
@@ -137,7 +137,7 @@ From the owner's FlatOut 2 play-test recording (2026-12-19), the same Mac and se
 
 ## Install
 
-1. **Download** `FlatOut-0.1.1.dmg` from [Releases](https://github.com/sanyokkua/flatout-xbox-port/releases/latest)
+1. **Download** `FlatOut-0.1.2.dmg` from [Releases](https://github.com/sanyokkua/flatout-xbox-port/releases/latest)
    and open it. **FlatOut Installer** runs right from the disk image: copying it to Applications is not needed. It is
    not a launcher: once a game is installed you can delete it; open it from the DMG again to update or remove a game.
    It isn't notarized by Apple, so the first time macOS refuses. Close that message (don't move it to the Trash), go to
@@ -186,14 +186,15 @@ game pauses behind it on its own pause menu. The menu has three parts, and a fra
 - the section's **settings**: Up and Down choose, Left and Right change, **B** (Esc) goes back to the sections;
 - the **Exit Game / Close Menu** buttons: **RB** (E, Tab) jumps there from anywhere, **LB** (Q) back to the sections.
 
-The mouse pointer shows only while the menu is open, and reaches everything. Under the list, the chosen setting says
+The mouse pointer shows only while the menu is open (over the game it is hidden at once, also when the mouse does not
+move), and reaches everything. Under the list, the chosen setting says
 what it does, what you will see and what to watch out for. Every setting changes at once; the menu is the same in both
 games.
 
 | Section | Setting | Choices (default in bold) |
 |---|---|---|
 | Graphics | Display mode | Window, **Full Screen** (F11 also switches it) |
-| | Resolution Scale | 1x, 1.5x, **2x**, 2.5x, 3x, 4x, 5x, 6x, 7x, 8x |
+| | Resolution Scale | 1x  640×480  SD, 1.5x  960×720  HD, 2x  1280×960  HD, 2.5x  1600×1200  Full HD, 3x  1920×1440  2K, 4x  2560×1920  2K, 5x  3200×2400  4K, 6x .. 8x (4K); **your display's best step** (below) |
 | | Picture | **4:3** (the Xbox's), 16:9, Screen (your display's shape, up to 16:9): a wider view, the race HUD at the screen's edges |
 | | Show FPS | **Off**, On (also **Cmd+Option+F**) |
 | | FPS Corner, FPS Size | **Top left**, top right, bottom left, bottom right; Small, **Medium**, Large |
@@ -207,6 +208,15 @@ games.
 | Controls | Keyboard as Controller | Off, **Without a controller**, Always |
 | | Pad diagram, key list, Test controller and keys, Reset keys | |
 | Other | Game files, Saves, Logs; About; Reset all settings; Exit Game | |
+
+**Resolution Scale** draws the game's 3D, the HUD and the menus at a multiple of the Xbox's 640×480; each choice shows
+its size and tier. On the first run it starts at the best step for your display: the smallest that fills its height at
+the 4:3 picture (5x on a 16" MacBook Pro, 4x on a 13" MacBook Air, 3x on a 1440p monitor, 2.5x on a 1080p one, 2x when
+the display is unknown), never above the highest step that held 30 fps in a race on an M1 Pro: in both games that is
+every step, up to 8x. The help under the list names the chosen picture and the best step for the display the
+window is on. Once you choose a step it stays; **Reset all settings** goes back to the display's step.
+
+![The settings menu at Resolution Scale: each choice with its size and tier, the help with the display's best step](docs/screenshots/flatout/settings-scale.jpg)
 
 No Detail Distance or Reflections rows: in both games pushing the detail steps four times further and refreshing
 reflections changed nothing that can be seen (the far plane and fog decide it, and the reflections are pictures that
