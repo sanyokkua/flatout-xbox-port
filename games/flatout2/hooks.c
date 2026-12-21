@@ -101,6 +101,7 @@ const StepLockAddrs game_steplock_addrs = {
     .world_batch = 0x11000u, .world_clock = 0x1107Cu,
     .car_pos = 0x1E0u, .car_hash_bytes = 0x4000u,   /* car_pos: the translation row of the car matrix at +0x1B0 */
     .race_batch_hook = fo2_pause_race_batch,
+    .menu_by_read = 1,
 };
 
 /* QueryPerformanceCounter (XAPI, stdcall: one LARGE_INTEGER*, returns TRUE), FlatOut's 0x1B673F. The step lock owns the

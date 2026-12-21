@@ -390,7 +390,7 @@ installer/test.sh                     # the installer's tests (temp folders only
 
 Diagnostics: `RECOMP_FPS_LOG=1` (frame and GPU times), `RECOMP_FRAME_CSV=<file>`; race proofs `FO1_SEED`,
 `FO1_PAD_STEPS`, `FO1_STEP_LOG`, `FO1_PAD_RECORD` / `FO1_PAD_REPLAY`, `FO1_SHOT_STEPS` (FlatOut 2: `FO2_`); record a
-race to replay it: `tools/record_race.sh`; the installer without a window:
+session to replay it: `tools/record_play.sh` (`--replay` compares); the installer without a window:
 `FLATOUT_NO_UI=1` with `FLATOUT_IMPORT_ISO=<image>`, `FLATOUT_GAME=flatout` and `FLATOUT_INSTALL_DIR=<folder>`. Full
 list: [AGENTS.md](AGENTS.md) and [docs/PORTING-flatout.md](docs/PORTING-flatout.md).
 

@@ -281,14 +281,34 @@ const StepLockAddrs game_steplock_addrs = {
     .world_batch = 0xF1D0u, .world_clock = 0xF24Cu,
     .car_pos = 0x180u, .car_hash_bytes = 0x4000u,
     .race_batch_hook = fo1_pause_race_batch,
+    .menu_by_ms = 1,
 };
 
 /* QueryPerformanceCounter (XAPI, stdcall: one LARGE_INTEGER*, returns TRUE): a bare rdtsc. The step lock gives the
  * game's timer objects a counter driven by its presents (steplock.c); every other caller reads the real one. */
+/* FO1_SEED (a proof run) only: the race begins again at the race loop's first stopwatch read (race_start_due), as
+ * FlatOut 2's does at its first race frame: between the race loop's entry and that read the race set-up waits on the
+ * host (loads, the loading screen's draws, which take from the twister), so the first race batch's time and the
+ * twister there depended on how long the host took (a recorded race and its replay split at batch 0, 2026-12-21).
+ * Without FO1_SEED nothing changes: players keep the game's own start. */
+static int s_race_start_due;
+
+static void race_start_due(void)
+{
+    static int said;
+    s_race_start_due = 0;
+    sl_race_start();
+    sl_race_load();
+    if (said++ < 4)
+        fprintf(stderr, "[fo1] race begins: lock clock restarted and the twister seeded at the first race frame\n");
+}
+
 extern void sub_001B673F_gen(void);
 void sub_001B673F(void)
 {
     uint64_t v;
+    if (s_race_start_due && MEM32(esp) == 0x0015D9CFu && MEM32(esp + 32) == 0x000A6869u)
+        race_start_due();   /* the race loop's stopwatch tick */
     /* in the timer's tick (0x15D9CA) its own caller's return address is 32 bytes up: 8 locals, 4 saved registers,
      * the argument and this call's return */
     if (sl_lock_qpc(MEM32(esp), MEM32(esp) == 0x0015D9CFu ? MEM32(esp + 32) : 0, &v)) {
@@ -332,7 +352,9 @@ void sub_00045320(void)
 extern void sub_000561F0_gen(void);
 void sub_000561F0(void)
 {
+    const char *seed = getenv("FO1_SEED");
     sl_race_start();
+    s_race_start_due = sl_lock_on() && seed && *seed;
     sub_000561F0_gen();
 }
 
