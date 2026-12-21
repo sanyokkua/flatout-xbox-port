@@ -38,7 +38,9 @@ fix, evidence for every step) and the porting kit (https://github.com/sanyokkua/
   `python -m pytest tools/recomp tools/disasm` from `engine/xboxrecomp` (11 known failures, the same as NFSU's tree).
 - Proof runs: `FO1_SEED`, `FO1_PAD_STEPS`, `FO1_PAD_MS`, `FO1_STEP_LOG`, `FO1_STALL`, `FO1_PAD_RECORD/REPLAY`,
   `FO1_SHOT_STEPS` + `FO1_SHOT_DIR`; FlatOut 2 the same with `FO2_` (shared `engine/src/common/steplock.c`, per-game
-  addresses). `tools/record_race.sh <id> <dir> <binary>` records a race to replay. Compare step logs before the `|`
+  addresses). `tools/record_play.sh <id> <dir>` records a whole session (boot, menus, races) and
+  `tools/record_play.sh --replay <id> <dir> [binary] [VAR=value]` replays it and prints "IDENTICAL: N ticks" or the
+  first tick that differs. Compare step logs before the `|`
   (the host fields after it differ by design); car heap addresses move with the Resolution Scale, compare positions.
 - `RECOMP_SHOT_PRESENTED=1` takes shots of the presented frame (after FXAA, gamma, bloom, the FPS counter).
 
