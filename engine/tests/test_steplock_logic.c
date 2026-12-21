@@ -47,6 +47,91 @@ int main(void)
     CHECK(sl_us_vblanks(1001000000u, &rest) == 60000 && rest == 0);   /* 1001 s */
     CHECK(sl_us_vblanks(16684, &rest) == 1 && rest == 0);
     CHECK(sl_us_vblanks(16683, &rest) == 0 && rest == 16683);
+
+    /* NTSC pacing over a 60.00 Hz host vblank: flips asking for 1 vblank, one host vblank apart (16,667 us). Over
+     * 60,000 host vblanks (1000 s) the flips use 59,940 NTSC vblanks' worth of time: one flip in about 1000 is held
+     * a second vblank, and none is held twice in a row. */
+    {
+        SlPace p = { 0, 0 };
+        uint64_t t = 1000000u, held = 0, flips = 0;
+        int last_held = 0, twice = 0;
+        for (i = 0; i < 60000; i++) {
+            unsigned f = sl_pace_ntsc(&p, 1, t);
+            CHECK(f == 1 || f == 2);
+            if (f == 2) {
+                held++;
+                twice += last_held;
+            }
+            last_held = f == 2;
+            flips++;
+            t += 16667u * f;     /* a held flip shows two host vblanks */
+        }
+        CHECK(twice == 0);
+        /* about one in a thousand flips held: 60,000 flips take 60,000 + held host vblanks of 16,667 us; that is
+         * 1001/60000 s per flip on average (NTSC), within one flip */
+        CHECK(held >= 50 && held <= 70);
+        {
+            double per_flip_us = (double)(t - 1000000u) / (double)flips;
+            CHECK(per_flip_us > 16683.0 - 1.0 && per_flip_us < 16683.4 + 1.0);
+        }
+        /* other intervals pass through; a long hitch (far behind) starts the count again, so no burst of holds */
+        CHECK(sl_pace_ntsc(&p, 2, t) == 2);
+        CHECK(sl_pace_ntsc(&p, 3, t) == 3);
+        t += 5000000u;
+        CHECK(sl_pace_ntsc(&p, 1, t) == 1);
+        CHECK(p.t0_us == t && p.flips_vb == 1);          /* the count started again at the hitch */
+        CHECK(sl_pace_ntsc(&p, 1, t + 16667u) == 1);
+        /* after it, the same holds as a fresh pacer from the same moment */
+        {
+            SlPace q = { 0, 0 };
+            uint64_t u = t + 2 * 16667u;
+            int k, same = 1;
+            CHECK(sl_pace_ntsc(&q, 1, t) == 1 && sl_pace_ntsc(&q, 1, t + 16667u) == 1);
+            for (k = 0; k < 5000; k++, u += 16667u)
+                same &= sl_pace_ntsc(&p, 1, u) == sl_pace_ntsc(&q, 1, u);
+            CHECK(same);
+        }
+    }
+    /* a host vblank at the console's own 59.94 Hz (16,683 us): nothing to hold */
+    {
+        SlPace p = { 0, 0 };
+        uint64_t t = 5u, held = 0;
+        for (i = 0; i < 60000; i++) {
+            unsigned f = sl_pace_ntsc(&p, 1, t);
+            held += f == 2;
+            t += 16683u * f + (i % 3 == 0);   /* 16,683.33 us */
+        }
+        CHECK(held == 0);
+    }
+    {   /* pad replay lines: 2n hex digits for n bytes, anything else is refused, never half-read */
+        uint8_t b[3] = { 0xEE, 0xEE, 0xEE };
+        CHECK(sl_hex_bytes("00FfA5", b, 3) && b[0] == 0x00 && b[1] == 0xFF && b[2] == 0xA5);
+        CHECK(!sl_hex_bytes("00FZA5", b, 3));
+        CHECK(!sl_hex_bytes("00FF", b, 3));      /* short */
+        CHECK(!sl_hex_bytes("0 FFA5", b, 3));
+        CHECK(!sl_hex_bytes("-1FFA5", b, 3));
+    }
+    {   /* whole pad replay rows: "frame race hex36 [race_no]"; a bad or out-of-range number refuses the row */
+        unsigned long long fr = 0;
+        long race = 0, race_no = 7;
+        uint8_t pad[18];
+        const char *hex = "000102030405060708090a0b0c0d0e0f1011";
+        char row[160];
+        snprintf(row, sizeof row, "12 -1 %s\n", hex);
+        CHECK(sl_pad_row(row, &fr, &race, &race_no, pad) && fr == 12 && race == -1 && race_no == 0 && pad[17] == 0x11);
+        snprintf(row, sizeof row, "12 30 %s 3\n", hex);
+        CHECK(sl_pad_row(row, &fr, &race, &race_no, pad) && race == 30 && race_no == 3);
+        snprintf(row, sizeof row, "12 30 %s\n", "0001");
+        CHECK(!sl_pad_row(row, &fr, &race, &race_no, pad));                       /* short pad */
+        snprintf(row, sizeof row, "99999999999999999999999 30 %s\n", hex);
+        CHECK(!sl_pad_row(row, &fr, &race, &race_no, pad));                       /* frame overflows */
+        snprintf(row, sizeof row, "12 99999999999999999999999 %s\n", hex);
+        CHECK(!sl_pad_row(row, &fr, &race, &race_no, pad));                       /* race overflows */
+        snprintf(row, sizeof row, "12 30 %s x\n", hex);
+        CHECK(!sl_pad_row(row, &fr, &race, &race_no, pad));                       /* junk race_no */
+        CHECK(!sl_pad_row("\n", &fr, &race, &race_no, pad));
+        CHECK(!sl_pad_row("-3 30 000102030405060708090a0b0c0d0e0f1011\n", &fr, &race, &race_no, pad));
+    }
     if (fails)
         return 1;
     printf("fo1_lock ok\n");
