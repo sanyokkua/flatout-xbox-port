@@ -18,8 +18,10 @@ export PATH="$ROOT/.venv/bin:/opt/homebrew/bin:$PATH" RECOMP_GEN_DIR="$GEN"   # 
 # Lift again when there is no lift yet, or when the lift's register model (its copies of recomp_types.h and recomp_cpu.h)
 # is not the engine's: generated code from another register model does not link against this runtime.
 TPL=engine/xboxrecomp/templates/runtime
+# The translator writes the headers before the C files and recomp_dispatch.c last: a dispatch file older than the
+# register header is a lift that stopped half way.
 if [[ ! -f "$GEN/recomp_dispatch.c" ]] || ! cmp -s "$GEN/recomp_types.h" "$TPL/recomp_types.h" ||
-   ! cmp -s "$GEN/recomp_cpu.h" "$TPL/recomp_cpu.h"; then
+   ! cmp -s "$GEN/recomp_cpu.h" "$TPL/recomp_cpu.h" || [[ "$GEN/recomp_cpu.h" -nt "$GEN/recomp_dispatch.c" ]]; then
   [[ -n "${GAME_XBE:-}" && -f "$GAME_XBE" ]] || { echo "build_release: no lift of $ID for this engine: set GAME_XBE to the game's default.xbe" >&2; exit 1; }
   PYTHON="$ROOT/.venv/bin/python3" engine/tools/regen.sh "$ID"
 fi

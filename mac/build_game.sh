@@ -7,7 +7,7 @@
 #   build_game.sh compile   <kit> <game id> <libs dir> <work> <out binary>
 #
 # <kit> is the folder made by tools/kit.py (lift/, py/, games/<id>/lift, games/<id>/lib). <libs dir> holds the SDL dylibs.
-# translate: the lifter turns the program into C files in <work>/gen. A finished run leaves <work>/gen/.done.
+# translate: the lifter turns the program into C files in <work>/gen. A finished run leaves <work>/gen/.done (the digest of the register headers).
 # compile:   clang builds every C file into <work>/obj, then the runtime objects are linked in; the result is <out>.
 #            RECOMP_BUILD_JOBS sets the number of parallel compiles (default: the performance cores).
 # stdout:    "PROGRESS <0-100> <text>" lines for the current phase (every 2 s while a tool runs), "LOG <text>" lines (the tools'
@@ -103,7 +103,10 @@ translate() {
   mkdir -p "$work"
   work="$(absolute "$work")"; kit="$(absolute "$kit")"; xbe="$(absolute "$xbe")"
   load_lift_env "$kit" "$game"
-  if [ ! -f "$work/gen/.done" ]; then
+  # .done holds the digest of the lift's register model (recomp_types.h, recomp_cpu.h): a lift made by another kit is
+  # made again, as its generated code does not link against this kit's runtime.
+  local stamp; stamp="$(cat "$kit/lift/templates/runtime/recomp_types.h" "$kit/lift/templates/runtime/recomp_cpu.h" | shasum -a 256 | cut -d' ' -f1)"
+  if [ "$(cat "$work/gen/.done" 2>/dev/null)" != "$stamp" ]; then
     say 1 "Translating the game's program to C"
     rm -rf "$work/gen" "$work/tk"
     mkdir -p "$work/gen" "$work/tk"
@@ -127,7 +130,7 @@ translate() {
         lift_py -m tools.recomp "$xbe" --game-name "$GAME_NAME" --all --split 250 --gen-dir "$work/gen" \
           --exclude-manual "$lift/hooks.c" --mmio-sections "$MMIO_SECTIONS" -v ||
       die "The game's program could not be translated. Details: $(lift_lines | tail -n 2 | tr '\n' ' ')"
-    touch "$work/gen/.done"
+    echo "$stamp" > "$work/gen/.done"
   fi
   say 100 "Translated"
 }
