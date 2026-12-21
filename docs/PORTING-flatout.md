@@ -528,3 +528,81 @@ table is in PORTING-flatout2.md (also 8x).
   `FO1_SCALE=150` kept, Reset all on 1600×1200 at 16:9 back to the 4:3 step), `resolution_scale_test` (step lists,
   "smooth 30 fps"), `sdl2_key_test` (the pointer hook calls), `tests/test_migrate_settings.py`,
   `tests/test_install_steps.py` (`SettingsFromOldVersion`).
+
+## Engine review fixes and shared settings/installer fixes from the HP1 port (2026-12-21, 0.1.2, both games)
+
+The second round from hp1-xbox-port main (its PORTING.md 3w and 3x), branch `backport/hp1-3w-3x`. Each item: taken,
+already here, or not applicable.
+
+**Engine (HP1 3w).**
+
+| Item | HP1 | Here |
+|---|---|---|
+| A shift or rotate by CL whose count masks to 0 keeps the previous setter's flags for the readers after it | d4e139e, 4d11a83, 3f42751 (lifter part) | hand-ported: HP1's lifter also hands flags across calls and returns (Chamber of Secrets work), this one does not, so the readers are jcc/setcc/cmovcc, adc/sbb/rcl/rcr, pushf, lahf and rep compares; kept only from snapshots, each flag on its own, a work list, after inc/dec only CF readers. `test_shift_zero_flags.py` (5 tests, failed before). **0 sites** in both games: a fresh lift of each is byte-identical to main's |
+| KeTickCount strictly forward, 64-bit samples, a lock that yields | 4715e5b, 645c804 | taken (`ke_tick.h` now equals HP1's; HP1 dcc6dfd, the first-sample fix, was already here and is replaced by this) |
+| Guest span check: RAM starts at a fixed page | cfa8702 | taken (`guest_span.h`, `GUEST_RAM_FIRST`) |
+| Wake hand-off ends only on a waiter the set found blocked | 49c5d3e | taken |
+| Step lock: a pad row with junk after race_no's CR | 3f42751 | the parser fix is FlatOut's own (ddb1dc1); the missing test case taken |
+| Hitch profiler: limits per flip period, one flip at a time, the slower of the step lock and a host limit | 511f17b, fa199c3 | taken |
+| Texture decoders 0x3A/0x3B/0x3C, G8B8, R6G5B5 (`nv2a_texel.h`) | b1502e6, 3dad5d5 | taken (`nv2a_texel.h` equals HP1's) |
+| `[MTL] signed channels ... read unsigned` for render targets, DXT, over 2048x1024 | a9b5d0b | taken; the render-target note after the no-reader return (3dad5d5); FlatOut has no alpha-1 view cache, so that line of the hunk does not apply |
+
+**Settings menu, Mac host, installer (HP1 3x).** The shared files (`overlay/core/*`, `overlay/tests/*`,
+`engine/src/apple/apple_window.m`, the installer's Swift sources, tests and `fake_swap_steps.sh`,
+`install_steps.example.sh`) are HP1 f35becf's; they were identical to HP1's before its 3x round.
+
+| Item | Here |
+|---|---|
+| `settings.ini` stores only what the player chose and what differs from the default | taken. This fixes the frozen first-run Resolution Scale: 0.1.2 before this wrote every row on quit, so the display's step was saved as a choice and never followed another display |
+| A default that follows another row is asked again after load and Reset all | taken; FlatOut's scale default now follows the Picture row (`RECOMP_SCREEN`; was fixed 4:3). At the default 4:3 nothing changes |
+| Resolution Scale labels and help for the Picture shape and Square Pixels | taken; `games/common/scale_row.inc` passes the shape and `nv2a_vk_square` (on by default here: 16:9 at 1x is 853×480) |
+| Pointer hidden only while over the game's content | taken |
+| Installer: no Stop in Finish; the script ignores Stop signals from Finish's first line | taken |
+| `game_running` guard: Disc refuses, App waits (`PORT_GAME_WAIT`), Finish refuses before the swap | taken; it checks the app being replaced (`PORT_APP`): FlatOut 2 running does not hold up a FlatOut install (test) |
+| The step-list Resolution Scale functions | came from FlatOut (2edd18f); unchanged in behaviour |
+| `migrate_settings.py` retry | **real here**, fixed: the gate was the replaced app's version, and the swap puts the 0.1.2 app in place before the migration, so a failed migration was never tried again. Now a pending mark (`player/settings-migrate.pending`: the old version and a hash of the 0.1.x file) is written before the swap and removed only after the new file is in place; a later install with the mark migrates, but only while the file is still the marked one (a file the 0.1.2 game wrote since holds the player's own choices and stays) |
+
+**APU on the host clock (the Chamber of Secrets finding).** FlatOut's APU runs on the wall clock in proof runs too (the
+CoS fast-forward clock and its proof-run lock are not here). Test: the two scripted sessions (scratch recordings fo1-a,
+FlatOut Bay Amateur Run, 2,960 race batches; fo2-a, FlatOut 2 first Derby race, 3,263) replayed under the game lock
+with `yes > /dev/null` on all 10 cores from 10 s to 210 s of each run (menus, the race load, the countdown, most of
+the race):
+
+| Game | main (2e74746) | this branch |
+|---|---|---|
+| FlatOut | identical 1/1 | identical 1/1 (and 1/1 without load) |
+| FlatOut 2 | identical 2/2 | identical 1/2 (and 1/1 without load) |
+
+The one split is the known FlatOut 2 countdown flake: from tick 103 on the countdown never starts (race clock stays at
+-2970/-2960 through tick 222, every car's position equal). Cause: not the APU. The countdown follows an A press keyed
+by race batch 101, and before it the recording has an A press at the end of the race load that is a menu row, keyed by
+the count of the game's pad reads (FlatOut 2's `menu_by_read`); the load follows the host's time, so under load that
+read can come before the screen that takes the press. A replay without load and with that one press (pad.rec rows
+36-37) removed gives the same split at the same tick (countdown never started, positions equal). So the APU lock is
+not ported. Fixing the flake belongs to the replay tool (key the last menu press before a race by the race load, or
+wait for the race screen), not to the game.
+
+**Evidence** (M1 Pro, 2026-12-21): lifter suite 600 passed; ctest 26/26 per game; overlay `compile_check.sh` all passed
+(`overlay_core_test` 986 checks, `resolution_scale_test` 141, `game_table` 187: each new check failed on the old
+code); installer `test.sh` 143 tests passed; repo Python tests 153 passed (3 skipped; each new install/migrate test
+failed before); fresh relift of both games byte-identical to main's, stubcheck 0 real code (86 / 56 stubs); both
+recordings replayed identical without load; 75 s smoke of each game OK, the dumps looked at (FlatOut's name entry
+and FlatOut 2's car shop, both 3200×2400 = the first-run 5x on this display, correct). A new DMG (`tools/make_dmg.sh`, 6.9 MB,
+VERSION 0.1.2, `dmg_no_game_code` PASS) installed headless into a throwaway HOME (FlatOut 202 s, FlatOut 2 225 s,
+both "done"); each installed app started twice for 30 s with nothing changed (smoke timer, clean exit): `settings.ini`
+holds only its title line ("; FlatOut", "; FlatOut 2"), no scale line. `tools/publish_check.sh` PASS,
+`tests/shared_neutral.sh` ok.
+
+**Codex review** (gpt-6.2-sol, high; a second one of the migration fix). Fixed: the pending mark is written before the
+swap (a run cut short after the swap is retried too); the change, the first one and every retry, happens only while the
+file is the one marked before the swap (a hash of its bytes, line endings included). Left: a mark that cannot be
+written (an unreadable settings file) is logged and the install goes on; the mark and the new file are not fsynced. Recorded, not changed (shared code, the
+same in HP1, or no site in these lifts): `fcomi` and parity (`jp`) readers after a zero-count shift are reported as
+`WARNING shift zero` rather than kept; a CL shift's reader reached past another arm's `cmp` could read an undeclared
+`_cf` (a compile error, not silent; none in either lift); the wake hand-off's count is per event, not per set; the
+hitch profiler keeps the start-up flip period if the 60 fps tweak changes it later (a diagnostic tool); a Picture set
+by hand (`RECOMP_SCREEN` in the environment) is used as the default's Picture when saving; `settings_save` refreshes
+the row table while the render thread reads it (an int written with the same value); the labels follow the Picture row,
+not `RECOMP_WIDESCREEN=0` (a debug variable); a game started by a relative path is not seen by `game_running`, and one
+started in the second between Finish's check and the swap is not either; a Stop already armed with SIGKILL could still
+land after Finish began if the app's callback is late.

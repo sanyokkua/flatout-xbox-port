@@ -22,6 +22,15 @@ and your saves and settings stay (see Resolution Scale below for the one excepti
 - The game window is titled "FlatOut" or "FlatOut 2" (was "NV2A (Metal)").
 - The settings menu's shared code is the Harry Potter ports': a controller seen twice by SDL is opened and closed once,
   long choices are drawn smaller instead of cut, Reset all settings asks the display again.
+- `settings.ini` keeps only the settings you changed: before, quitting wrote every row, so the first-run Resolution
+  Scale was stored as if chosen and no longer followed the display (a new Mac or monitor). A setting set back to its
+  default is removed from the file. The first-run step follows the Picture you chose (16:9 can need a lower step).
+- Resolution Scale's sizes match what is drawn: with Picture 16:9 or Screen and Square Pixels on, the width of the
+  square grid ("3x  2560×1440" at 16:9, was "1920×1440").
+- The pointer is hidden only while it is over the game's picture, not over the menu bar or another window.
+- Installer: the last step (Finish) cannot be stopped half way; it refuses while the game being replaced is running
+  ("Quit FlatOut first ..."), and waits for it at the end of the build. FlatOut 2 running does not hold up a FlatOut
+  install. If the one-time settings change from 0.1.0/0.1.1 fails, the next Rebuild does it (before, never).
 
 ### Engine fixes
 
@@ -39,6 +48,10 @@ No change to the races: seeded replays of a session from boot to a Career race a
 - Picture: PROJECT3D texture stages divide by q, bump-environment stages and signed texture channels are emulated
   (what fixed the lake in the Harry Potter port). Neither game used them in the sessions checked (see
   PORTING-flatout.md).
+- From the Harry Potter port's engine review (2026-12-21): the recompiler keeps the flags before a shift or rotate by
+  CL whose count is 0 (no such code in either game: the translated code is unchanged), KeTickCount uses 64-bit samples,
+  more Xbox texture formats are decoded (0x3A-0x3C, G8B8, R6G5B5), the event hand-off and the GPU semaphore check are
+  tighter, and the hitch profiler judges each frame against the game's frame period.
 - Tools: `tools/record_play.sh` records a whole play session (boot, menus, races) and replays it with a live compare;
   it replaces `tools/record_race.sh`. FlatOut's seeded race now starts its clock and random numbers at the first race
   frame, as FlatOut 2 does. `RECOMP_HITCH_PROF` and `tools/hitch_report.py` show where each thread was when a frame

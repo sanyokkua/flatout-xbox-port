@@ -49,7 +49,7 @@ menu buttons by wall time, so the run never reached the race. The step lock does
 | Row (key) | Choices, default | Code | Proof | Status |
 |---|---|---|---|---|
 | Display mode (`RECOMP_FULLSCREEN`) | Window, **Full Screen** | host (`mac_main.c`) | window switch seen in runs | partly: not audited with shots |
-| Resolution Scale (`FO1_SCALE`) | 1x, 1.5x ... 8x (each "Nx  W×H  tier", base 640×480: a 1x dump is 640x480), **the display's best step at 4:3, capped at 8x** (since 0.1.2; was 2x) | renderer (`nv2a_vk_scale_pct`); labels, help and first-run step `games/common/scale_row.inc` | replay identical at 4x; a recorded session replayed identical at every whole step 1x-8x and at the first-run 5x; cap measured: every step held 30 fps in a race (section 5) | proven |
+| Resolution Scale (`FO1_SCALE`) | 1x, 1.5x ... 8x (each "Nx  W×H  tier", base 640×480: a 1x dump is 640x480), **the display's best step for the chosen Picture (4:3 by default), capped at 8x** (since 0.1.2; was 2x; stored only once chosen) | renderer (`nv2a_vk_scale_pct`); labels, help and first-run step `games/common/scale_row.inc` | replay identical at 4x; a recorded session replayed identical at every whole step 1x-8x and at the first-run 5x; cap measured: every step held 30 fps in a race (section 5) | proven |
 | Picture (`RECOMP_SCREEN`) | **4:3**, 16:9, Screen | Hor+ in `view.c` (frustum `0x160520`, particle cull `0x894A0` kept 4:3, 2D queue `0x13D440` / `0x13D3F0`); race HUD at the edges (`engine/src/common/wideview.c`) | replay identical at 16:9 (also with the edge HUD); shots of race, menus and a movie (section 4); Screen on a 16:10 display in the owner's play test 5 (recording, README screenshots) | partly: split screen not audited |
 | Show FPS (`RECOMP_FPS_COUNTER`), corner, size | **Off**, On | renderer overlay | replay identical | partly: shots pending |
 | Anti-Aliasing (`FO1_FXAA`) | Off, **On** | renderer | replay identical | partly: shots pending |
@@ -104,3 +104,8 @@ and sun flares, projected with the wide camera, are not squeezed.
   recorded on main, replayed under the game lock at 1x to 8x, every replay identical. Every step passed (p99 33.65 to
   33.68 ms; 8x had one 111 ms flip, lowest second 28 fps). Table and method: PORTING-flatout.md, "The settings menu and
   installer of every Xbox port".
+- **Stored only when chosen** (2026-12-21, HP1 PORTING 3x): `settings.ini` holds only rows that differ from their
+  default; an untouched `FO1_SCALE` is never written, so the first-run step follows the display and the Picture at
+  every start (`game_table`: an untouched step is not stored and follows a 720p display; a saved Picture 16:9 on
+  1600×1200 gives 2x, 4:3 2.5x). The labels show the Square Pixels width at 16:9 / Screen (16:9 1x = 853×480).
+  Replays are unaffected (no game state; both recorded sessions replayed identical).

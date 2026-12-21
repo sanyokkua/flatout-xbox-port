@@ -46,7 +46,7 @@ rise from left to right, the original or off first. Status words: `proven`, `par
 | Row (key) | Choices, default | Code | Proof | Status |
 |---|---|---|---|---|
 | Display mode (`RECOMP_FULLSCREEN`) | Window, **Full Screen** | host | both used in owner play tests | partly: no shots |
-| Resolution Scale (`FO2_SCALE`) | 1x, 1.5x ... 8x (each "Nx  W×H  tier", base 640×480), **the display's best step at 4:3, capped at 8x** (since 0.1.2; was 2x) | renderer; labels, help, first-run step `games/common/scale_row.inc` | replay identical at 4x; shot 2560x1920 at 4x against 1280x960 at 2x; a recorded session replayed identical at every whole step 1x-8x; cap measured (section 5) | proven |
+| Resolution Scale (`FO2_SCALE`) | 1x, 1.5x ... 8x (each "Nx  W×H  tier", base 640×480), **the display's best step for the chosen Picture (4:3 by default), capped at 8x** (since 0.1.2; was 2x; stored only once chosen) | renderer; labels, help, first-run step `games/common/scale_row.inc` | replay identical at 4x; shot 2560x1920 at 4x against 1280x960 at 2x; a recorded session replayed identical at every whole step 1x-8x; cap measured (section 5) | proven |
 | Picture (`RECOMP_SCREEN`) | **4:3**, 16:9, Screen | Hor+ (`hooks.c`, `common/wideview.c`) | replay identical at 16:9 and Screen; shots: wider track, HUD at the edges in races, menus 4:3 in the middle | proven |
 | Show FPS (`RECOMP_FPS_COUNTER`), corner, size | **Off**, On | renderer overlay | replay identical; presented shot at batch 400: the counter in its corner (mean difference 0.18 over the frame, the rest unchanged) | proven |
 | Anti-Aliasing (`FO2_FXAA`) | Off, **On** | renderer (present) | replay identical; presented shot Off against On: mean difference 0.64, at the edges | proven |
@@ -79,3 +79,8 @@ Rows the game does not get:
 - Cap (30 fps rule: p99 at most 34 ms, no second under 28 fps in a race): every whole step 1x-8x passed in a replayed
   Career race under the game lock (p99 33.65 to 33.69 ms, lowest second 29 fps), every replay identical; at 8x the GPU's
   busiest frames took 30 ms. Table: PORTING-flatout2.md, "The settings menu and installer of every Xbox port".
+- **Stored only when chosen** (2026-12-21, HP1 PORTING 3x): `settings.ini` holds only rows that differ from their
+  default; an untouched `FO2_SCALE` is never written, so the first-run step follows the display and the Picture at
+  every start (`game_table`: an untouched step is not stored and follows a 720p display; a saved Picture 16:9 on
+  1600×1200 gives 2x, 4:3 2.5x). The labels show the Square Pixels width at 16:9 / Screen (16:9 1x = 853×480).
+  Replays are unaffected (no game state; both recorded sessions replayed identical).

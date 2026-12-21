@@ -24,6 +24,7 @@ void game_picture_set(const char *screen) { g_picture = screen; }
 volatile int nv2a_mtl_fps_overlay, nv2a_mtl_fps_corner, nv2a_mtl_fps_size;
 volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso, nv2a_vk_square = 1;
 volatile int sl_fps60_want = -1;
+void game_settings_flush(void);   // options.cpp: the quit-time save
 // the display the window is on (overlay.h), set by the test: 0 x 0 is an unknown display
 static int g_disp_w = 3456, g_disp_h = 2234;
 int overlay_host_display_pixels(int *w, int *h) {
@@ -143,6 +144,56 @@ int main() {
     CHECK(std::to_string(nv2a_vk_scale_pct) == capped(250));
     menu_close();
     unsetenv("RECOMP_SCREEN");
+    // the labels and the help show the size drawn for the Picture shape now and Square Pixels: 1920 columns at 16:9
+    // with it off, the square grid of 16:9 (853 at 1x) with it on (the default)
+    setenv("RECOMP_SCREEN", "fit", 1);
+    nv2a_vk_scale_pct = 300;
+    nv2a_vk_square = 0;
+    rs = find("Resolution Scale");
+    rs->visible();
+    CHECK(std::string(rs->choices[4]) == "3x  1920×1440  2K" && std::string(rs->see).rfind("3x = 1920×1440", 0) == 0);
+    nv2a_vk_square = 1;
+    rs->visible();
+    CHECK(std::string(rs->choices[4]) == "3x  2560×1440  2K" && std::string(rs->see).rfind("3x = 2560×1440", 0) == 0);
+    CHECK(std::string(rs->choices[0]) == "1x  853×480  SD");
+    unsetenv("RECOMP_SCREEN");
+    rs->visible();
+    CHECK(std::string(rs->choices[4]) == "3x  1920×1440  2K");   // 4:3: square or not, the same grid
+    // an untouched step is not stored by a quit (game_settings_flush), so it follows the next display
+    g_disp_w = 3456; g_disp_h = 2234;
+    std::remove(ini.c_str());
+    unsetenv(OVERLAY_PREFIX "_SCALE");
+    core_load();
+    game_settings_flush();
+    std::string text;
+    if (FILE *f = std::fopen(ini.c_str(), "r")) { char b[4096]; size_t m = std::fread(b, 1, sizeof b, f); text.assign(b, m); std::fclose(f); }
+    CHECK(!text.empty() && text.find(OVERLAY_PREFIX "_SCALE=") == std::string::npos);
+    g_disp_w = 1280; g_disp_h = 720;                         // a 720p display: 1.5x
+    unsetenv(OVERLAY_PREFIX "_SCALE");
+    core_load();
+    CHECK(row_value(find("Resolution Scale")) == 1 && nv2a_vk_scale_pct == 150);
+    // a step read from the file is a choice: a quit keeps it (the menu's changes and their removal: overlay_core_test)
+    if (FILE *f = std::fopen(ini.c_str(), "w")) { std::fputs(OVERLAY_PREFIX "_SCALE=400\n", f); std::fclose(f); }
+    unsetenv(OVERLAY_PREFIX "_SCALE");
+    core_load();
+    game_settings_flush();
+    text.clear();
+    if (FILE *f = std::fopen(ini.c_str(), "r")) { char b[4096]; size_t m = std::fread(b, 1, sizeof b, f); text.assign(b, m); std::fclose(f); }
+    CHECK(nv2a_vk_scale_pct == 400 && text.find(OVERLAY_PREFIX "_SCALE=400") != std::string::npos);
+    // the first step follows the saved Picture: a 1600x1200 display gives 4:3 1200 lines (2.5x), 16:9 900 lines (2x)
+    g_disp_w = 1600; g_disp_h = 1200;
+    unsetenv(OVERLAY_PREFIX "_SCALE"); unsetenv("RECOMP_SCREEN");
+    std::remove(ini.c_str());
+    core_load();
+    CHECK(row_value(find("Resolution Scale")) == 3 && std::to_string(nv2a_vk_scale_pct) == capped(250));
+    if (FILE *f = std::fopen(ini.c_str(), "w")) { std::fputs("RECOMP_SCREEN=fit\n", f); std::fclose(f); }
+    unsetenv(OVERLAY_PREFIX "_SCALE"); unsetenv("RECOMP_SCREEN");
+    core_load();
+    CHECK(row_value(find("Resolution Scale")) == 2 && nv2a_vk_scale_pct == 200 &&
+          std::string(getenv(OVERLAY_PREFIX "_SCALE")) == "200");
+    unsetenv(OVERLAY_PREFIX "_SCALE"); unsetenv("RECOMP_SCREEN");
+    std::remove(ini.c_str());
+    g_disp_w = 3456; g_disp_h = 2234;
   }
   // the Picture row reaches the host live
   pic->apply(1, 0);
