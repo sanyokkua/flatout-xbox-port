@@ -11,20 +11,20 @@
 set -euo pipefail
 [ $# -eq 1 ] || { echo "usage: GAME_XBE=<default.xbe> $0 <game id>" >&2; exit 2; }
 ID="$1"
+# regen.sh runs from the toolkit's folder: a relative GAME_XBE is made absolute here, from where the script was called.
+[[ -n "${GAME_XBE:-}" && "$GAME_XBE" != /* ]] && export GAME_XBE="$PWD/$GAME_XBE"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 [ -f "games/$ID/game.cmake" ] || { echo "build_release: no game $ID (games/$ID/game.cmake)" >&2; exit 1; }
 GEN="$ROOT/build/gen/$ID"; BUILD="build/release/$ID"
 export PATH="$ROOT/.venv/bin:/opt/homebrew/bin:$PATH" RECOMP_GEN_DIR="$GEN"   # regen.sh and stubcheck.py read it
-# Lift again when there is no lift yet, or when the lift's register model (its copies of recomp_types.h and recomp_cpu.h)
-# is not the engine's: generated code from another register model does not link against this runtime.
+# Lift again when there is no complete lift (regen.sh writes recomp_dispatch.c last), or when the lift's register
+# model (its copies of recomp_types.h and recomp_cpu.h) is not the engine's: generated code from another register model
+# does not link against this runtime.
 TPL=engine/xboxrecomp/templates/runtime
-# The translator writes the headers before the C files and recomp_dispatch.c last: a dispatch file older than the
-# register header is a lift that stopped half way.
 if [[ ! -f "$GEN/recomp_dispatch.c" ]] || ! cmp -s "$GEN/recomp_types.h" "$TPL/recomp_types.h" ||
-   ! cmp -s "$GEN/recomp_cpu.h" "$TPL/recomp_cpu.h" || [[ "$GEN/recomp_cpu.h" -nt "$GEN/recomp_dispatch.c" ]]; then
+   ! cmp -s "$GEN/recomp_cpu.h" "$TPL/recomp_cpu.h"; then
   [[ -n "${GAME_XBE:-}" && -f "$GAME_XBE" ]] || { echo "build_release: no lift of $ID for this engine: set GAME_XBE to the game's default.xbe" >&2; exit 1; }
-  PYTHON="$ROOT/.venv/bin/python3" engine/tools/regen.sh "$ID" || exit 1
-  touch "$GEN/recomp_dispatch.c"   # a finished lift: newer than its headers even when the translator kept it unchanged
+  PYTHON="$ROOT/.venv/bin/python3" engine/tools/regen.sh "$ID"
 fi
 mkdir -p build; "$ROOT/.venv/bin/python3" tools/stubcheck.py "$ID" > build/stubcheck.log ||
   { grep -E " (BOUNDARY|code) " build/stubcheck.log; tail -1 build/stubcheck.log; exit 1; }
