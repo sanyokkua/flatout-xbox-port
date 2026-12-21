@@ -57,6 +57,8 @@ struct MultiGameConfigTests {
         let installer = Fixtures.dir.deletingLastPathComponent().deletingLastPathComponent()
         let c = try PortConfig.load(from: installer.appendingPathComponent("installer.json"))
         #expect(c.schema == 2 && c.prefix == "FLATOUT")
+        let version = try String(contentsOf: installer.deletingLastPathComponent().appendingPathComponent("VERSION"), encoding: .utf8)
+        #expect(c.version == version.trimmingCharacters(in: .whitespacesAndNewlines))
         let gamesDir = installer.deletingLastPathComponent().appendingPathComponent("games")
         struct GameFile: Decodable {
             var id: String, title: String, prefix: String, bundle_id: String, space_needed_mb: Int
