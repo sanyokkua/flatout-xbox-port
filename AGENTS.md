@@ -7,7 +7,7 @@ DMG holds no game code. Read [README.md](README.md), then [docs/PORTING-flatout.
 fix, evidence for every step) and the porting kit (https://github.com/sanyokkua/porting-kit): `docs/platforms/xbox.md`,
 `docs/migration.md`.
 
-## Status (2026-12-21: 0.1.1 released; 0.1.2 in test: HP1 engine fixes, the shared Xbox overlay and installer)
+## Status (2026-12-21: 0.1.1 released; 0.1.2 in test: HP1 engine fixes (3q-3t, 3w), the shared Xbox overlay and installer (3x))
 
 | Area | FlatOut | FlatOut 2 |
 |---|---|---|
@@ -17,7 +17,7 @@ fix, evidence for every step) and the porting kit (https://github.com/sanyokkua/
 | Pause from the settings menu | the game's own pause menu | the same |
 | Settings rows | every row replay-proven (`docs/settings-audit.md`); Picture with edge HUD; no Detail Distance / Reflections (measured: nothing to show) | every row replay-proven (`docs/settings-audit-flatout2.md`); no Effects (own bloom), no Detail Distance / Reflections |
 | 60 fps (Tweaks) | 100 % speed, race differs (in its help), off by default | the same |
-| Overlay | HP1 0.2.0's overlay (0.1.2): pointer hidden at once over the game (`overlay_host_cursor`, NSCursor), only shown with the menu open; Resolution Scale "Nx  W×H  tier" (base 640×480), help with the display's best step, first run = min(best step at 4:3, cap 8x); window title "FlatOut" | shared; cap 8x as well (measured) |
+| Overlay | HP1 0.2.0's overlay (0.1.2): pointer hidden at once over the game (`overlay_host_cursor`, NSCursor), only shown with the menu open; Resolution Scale "Nx  W×H  tier" (base 640×480), help with the display's best step, first run = min(best step for the Picture, cap 8x), stored only once chosen (HP1 3x round, `backport/hp1-3w-3x`); window title "FlatOut" | shared; cap 8x as well (measured) |
 | Installer, DMG | multi-game (schema 2); headless install/rebuild/remove/stop checked; 0.1.2: an upgrade from 0.1.0/0.1.1 drops only the old default `FO1_SCALE=200` once (`mac/migrate_settings.py`), saves untouched (checked over a real 0.1.1 install) | the same (`FO2_SCALE=200`) |
 | Sound | clean; the engine sound fixed (Xbox stereo mix, linear limiter, smoothed volume, Hermite) and heard by the owner on 2026-12-19 | shared APU, the same |
 | Release | 0.1.1, 2026-12-20 (tags `v0.1.0`, `v0.1.1`); 0.1.2 not released | the same releases |
