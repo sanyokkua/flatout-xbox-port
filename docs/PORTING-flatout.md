@@ -403,3 +403,72 @@ Xbox Dashboard"); FlatOut has the same path. Cause, fix and the FlatOut 2 eviden
 - **Multiplayer > System Link** shows the game's own "The system link cable might be disconnected. Please check the
   cable and try again."; OK returns to Multiplayer (run fo1l). The kernel reports no link (`PhyGetLinkState` = 0).
 - Splitscreen opens its player count and car choice (run fo1l); a split-screen race was not played.
+
+## Engine fixes from the Harry Potter port (2026-12-21, both games)
+
+The shared engine was brought up to hp1-xbox-port main (its PORTING.md sections 3q-3t; HP1's tree started as a copy of
+this one). Every shared commit was merged file by file; where FlatOut's file differs, by hand. Not taken, because the
+feature they change does not exist here: the clear-value latch and `RECOMP_PB_CLEAR_LATCH`, the alpha-1 render-target
+view cache, the DPC busy count, the fixed-function fog / texgen / texture matrix and the APU fast-forward clock (all
+from the HP Chamber of Secrets work).
+
+| Part | What changed |
+|---|---|
+| Lifter | div/idiv read the divisor first and divide at 8/16 bits; zero divisor / quotient overflow are reported (`recomp_div_fault`, `RECOMP_UNIMPL_TRAP` aborts); shifts and rotates by a register count of 0 change nothing; mul/imul CF/OF; movsx from bp/sp; tests for each |
+| Registers | all guest registers in one thread-local block (`recomp_cpu.h`, `RecompCpu`): one TLV access per function instead of one per register; `build_release.sh` lifts again when the lift's register headers differ, or a lift stopped half way |
+| Kernel | KeTickCount only moves forward (two writers), also on the first sample near the 49.7-day wrap; Mach port leak in GlobalMemoryStatusEx; executor GPU semaphore atomic and only into mapped guest memory; APU counters atomic; the APU idle thread re-checks every 10 ms |
+| Stutter | DPCs queued by an ISR run when it returns; OHCI runs a pass at once when the control/bulk list is filled, retries a stuck source, owes the periodic list per tick; NtSetEvent hands the guest lock to the woken waiter (with a reference on the event); the guest lock turns cancellation off only around its wait; the dispatcher reads the clock every 256th call |
+| Metal | PROJECT3D (mode 2) divides by q like PROJECT2D; BUMPENVMAP / _LUMINANCE (modes 6, 7) are emulated (XlBumpParams, fragment buffer 1); textures with SET_TEXTURE_FILTER sign bits upload as RGBA16Float with signed channels |
+| Tools | `RECOMP_HITCH_PROF` (every thread's stack while a flip is late) and `tools/hitch_report.py`; `tools/record_play.sh` (whole sessions, see below) |
+
+**Record and replay of whole sessions.** `tools/record_play.sh` replaces `tools/record_race.sh`. It records from boot,
+menus included. FlatOut's menus and loads follow the Mac's time, and its pad polls run as fast as the host (about 800
+reads a second on the title screen), so a read count does not place a menu press the same way twice. In one test, 2
+of 3 replays keyed by read count lost a press. FlatOut therefore keys menu rows by the ms since the previous change
+(`StepLockAddrs.menu_by_ms`, one row per read; a race row waits for the race). FlatOut 2 keys them by read count
+(`menu_by_read`). In a race, rows are keyed by race batch in both games. FlatOut under `FO1_SEED` now restarts the
+lock clock and seeds the twister at the first race frame, as FlatOut 2 does. Before, the host's load time leaked into
+the race (race clock -2970 vs -2960, twister index 354 vs 267 between two replays of one recording).
+
+**Evidence** [run 2026-12-21]. 0.1.1 + the record-play tools ("main") against this branch, both built from scratch
+(fresh lift):
+
+- Lifter tests 595 passed; ctest 24/24 per game; repo Python tests 130 passed; `tests/shared_neutral.sh` ok;
+  `tools/publish_check.sh` PASS.
+- Scripted sessions recorded on main, from boot through the menus (new profile, Career, first race) with irregular
+  human-like timing, the player's car driven and crashed. They were replayed with a live compare of the step log
+  (fields before `|`). FlatOut: identical up to tick 1280, 2 runs main, 2 runs branch. FlatOut 2: identical up to
+  tick 1588, 2 + 2. Earlier sessions where the player's car stood still were also replayed: FlatOut identical up to
+  tick 926 (2 main, 1 branch), FlatOut 2 identical up to tick 1221 (2 main, 1 branch).
+- Race shots after batches 100, 250, 400, 550, 700, 850 (`FO*_SHOT_STEPS`, no FPS counter). FlatOut: 4 of 6 the same
+  bytes in all four runs. FlatOut 2: 1 of 6. Every other shot differs between the two main runs too. In each case
+  looked at, the differing shot is the next frame (race clock 18'12 vs 18'13, speed 26 vs 27 km/h): when a shot is
+  taken depends on host timing, and the simulation does not.
+- Frame times, replays under the game lock, alternated main / branch, the last 900 flips of each (the race), no
+  `RECOMP_HITCH_PROF` (it samples every 33 ms frame at 30 fps and causes hitches itself):
+
+| Game | Run | mean ms | p99 ms | max ms | flips > 50 ms |
+|---|---|---|---|---|---|
+| FlatOut | main 1 / 2 | 33.37 / 33.33 | 34.15 / 34.16 | 56.6 / 42.0 | 5 / 0 |
+| FlatOut | branch 1 / 2 | 33.33 / 33.43 | 33.70 / 33.71 | 43.1 / 129.7 | 0 / 2 |
+| FlatOut 2 | main 1 / 2 | 36.39 / 33.34 | 76.50 / 34.03 | 103.8 / 58.3 | 78 / 1 |
+| FlatOut 2 | branch 1 / 2 | 33.33 / 33.33 | 33.68 / 33.69 | 44.0 / 69.3 | 0 / 1 |
+
+  In FlatOut, frames of 40-57 ms come every 150 flips at the same places in every run: those are the shots. FlatOut 2
+  main run 1 had a burst of slow frames that main run 2 did not (cause not found; likely other load on the Mac). So
+  the two builds are the same within run-to-run noise: the stutter fixes show no gain or loss in these 30 s races.
+- Are the changed texture paths used? A temporary build counted the stage modes and SET_TEXTURE_FILTER sign bits seen
+  (`RECOMP_MTL_PROBE=1` plus a counter, not committed), over the replayed sessions above (boot, menus, one race on
+  Bay Amateur Run / FlatOut 2's first Derby race). FlatOut used modes 0, 1 and 3; FlatOut 2 used 0, 1, 3 and 15. No
+  stage used PROJECT3D (2) or bump (6, 7), and no texture had sign bits. So the water/bump part changes nothing in
+  what was seen. Other tracks, weather and the stunt modes were not checked.
+
+**Codex review** (gpt-6.2-sol, high). Fixed here: a build lifted again on every run after a header-only change (now
+regen.sh removes `recomp_dispatch.c` first, from HP1 a22d82c); a pad row with junk after a CR was accepted. Fixed in HP1
+and taken: the event reference in the NtSetEvent hand-off, the 64 MiB cap of the semaphore span check, a signed cube
+texture's sign for a bump stage. Reported, not changed (shared engine, also in the HP1 source; none seen in either
+game): a register-count shift by 0 before a flag-reading jump uses a stale flag snapshot, but no such sequence was
+found in either game's lift. KeTickCount can still go back after a real wrap past 0. The semaphore check reads the
+calling thread's TIB base. The NtSetEvent hand-off can match an unrelated wait. Bump offsets are decoded after
+filtering. The swizzled 0x3A format has no decoder. Signed channels are ignored on large textures and render
+targets. The hitch profiler can join two flips into one hitch.

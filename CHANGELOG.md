@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.2 (unreleased): engine fixes from the Harry Potter ports
+
+Shared engine fixes brought over from the Harry Potter and the Sorcerer's Stone port (hp1-xbox-port), for both games.
+No change to the races: seeded replays of a session from boot to a Career race are identical on this version and on
+0.1.1 (FlatOut up to tick 926, FlatOut 2 up to tick 1221).
+
+- Fewer stalls: a deferred call queued by an interrupt runs when the interrupt returns; the USB pad driver gets its
+  transfer pass at once; a thread woken by an event gets the guest lock first; the dispatcher reads the clock less often.
+- Recompiler: div/idiv, shifts, rotates, mul/imul and movsx corner cases follow the x86 rules (unit tests for each); the
+  guest registers sit in one per-thread block (a faster thread-local access); a build lifts again when the register
+  layout changed or a lift stopped half way.
+- Kernel: KeTickCount never goes back; a Mach port leak in GlobalMemoryStatusEx is gone; GPU semaphore and APU counters
+  are atomic; the event hand-off holds a reference on the event.
+- Picture: PROJECT3D texture stages divide by q, bump-environment stages and signed texture channels are emulated
+  (what fixed the lake in the Harry Potter port). Neither game used them in the sessions checked (see
+  PORTING-flatout.md).
+- Tools: `tools/record_play.sh` records a whole play session (boot, menus, races) and replays it with a live compare;
+  it replaces `tools/record_race.sh`. FlatOut's seeded race now starts its clock and random numbers at the first race
+  frame, as FlatOut 2 does. `RECOMP_HITCH_PROF` and `tools/hitch_report.py` show where each thread was when a frame
+  was late.
+
 ## 0.1.1 (2026-12-20): smoother in busy scenes
 
 A patch release for FlatOut and FlatOut 2. Installed 0.1.0? Open the new installer and choose **Rebuild** for each game:

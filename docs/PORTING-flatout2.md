@@ -395,3 +395,9 @@ pointers, were left out as in the settings audit. Engine ctest 23/23 in both gam
 
 Shots: `scratch/flatout/review/live/` (not in the repository). Not checked: a console with an Xbox Live account on its
 disk (the port has none to offer, so logon is never reached from the menus), FlatOut 2's split screen races.
+
+## Engine fixes from the Harry Potter port (2026-12-21)
+
+Shared with FlatOut: cause, fix and evidence for both games in [PORTING-flatout.md](PORTING-flatout.md), "Engine fixes
+from the Harry Potter port". FlatOut 2: a scripted session from boot to its first Derby race replayed identical up
+to tick 1588 on 0.1.1 and on this version (2 runs each).
