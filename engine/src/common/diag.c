@@ -79,8 +79,8 @@ void recomp_div_fault(uint32_t va)
         while (m >= 10 && m % 10 == 0)
             m /= 10;
         if (m == 1 || trap) {
-            fprintf(stderr, "[DIV] divide error (#DE on the console) at 0x%08X, hit %llu%s: zero divisor or quotient "
-                            "overflow; went on with quotient 0\n", va, (unsigned long long)n,
+            fprintf(stderr, "[DIV] divide error (#DE on the console) at 0x%08X, hit %llu%s: zero divisor (went on "
+                            "with quotient 0) or quotient overflow (went on with its low bits)\n", va, (unsigned long long)n,
                     site ? "" : " of sites past the table");
             fflush(stderr);
         }
