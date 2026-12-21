@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.2 (unreleased): engine fixes from the Harry Potter ports, the settings menu of every Xbox port
+## 0.1.2 (2026-12-21): engine fixes from the Harry Potter ports, the settings menu of every Xbox port
 
 Installed 0.1.0 or 0.1.1? Open the new installer and choose **Rebuild** for each game: it does not ask for the disc again,
 and your saves and settings stay (see Resolution Scale below for the one exception).

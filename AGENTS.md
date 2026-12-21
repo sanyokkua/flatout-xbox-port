@@ -20,7 +20,7 @@ fix, evidence for every step) and the porting kit (https://github.com/sanyokkua/
 | Overlay | HP1 0.2.0's overlay (0.1.2): pointer hidden at once over the game (`overlay_host_cursor`, NSCursor), only shown with the menu open; Resolution Scale "Nx  W×H  tier" (base 640×480), help with the display's best step, first run = min(best step for the Picture, cap 8x), stored only once chosen (HP1 3x round, `backport/hp1-3w-3x`); window title "FlatOut" | shared; cap 8x as well (measured) |
 | Installer, DMG | multi-game (schema 2); headless install/rebuild/remove/stop checked; 0.1.2: an upgrade from 0.1.0/0.1.1 drops only the old default `FO1_SCALE=200` once (`mac/migrate_settings.py`), saves untouched (checked over a real 0.1.1 install) | the same (`FO2_SCALE=200`) |
 | Sound | clean; the engine sound fixed (Xbox stereo mix, linear limiter, smoothed volume, Hermite) and heard by the owner on 2026-12-19 | shared APU, the same |
-| Release | 0.1.1, 2026-12-20 (tags `v0.1.0`, `v0.1.1`); 0.1.2 not released | the same releases |
+| Release | 0.1.2, 2026-12-21 (tags `v0.1.0`, `v0.1.1`, `v0.1.2`) | the same releases |
 
 ## Layout
 

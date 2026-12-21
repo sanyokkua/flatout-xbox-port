@@ -9,7 +9,7 @@ Silicon Macs. One repository and one installer for both games.
 [Known issues](#known-issues-and-limits) · [How it works](#how-it-works) · [Build from source](#build-from-source) ·
 [Changelog](CHANGELOG.md)
 
-**FlatOut and FlatOut 2: version 0.1.2** (not released yet; 0.1.1 is the latest release), one installer for both. Experimental, worked on when time allows; **not actively
+**FlatOut and FlatOut 2: version 0.1.2**, one installer for both. Experimental, worked on when time allows; **not actively
 supported**. You need your own disc image; this repository holds no game code or data.
 
 ## Contents
