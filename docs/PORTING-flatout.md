@@ -589,8 +589,10 @@ failed before); fresh relift of both games byte-identical to main's, stubcheck 0
 recordings replayed identical without load; 75 s smoke of each game OK, the dumps looked at (FlatOut's name entry
 and FlatOut 2's car shop, both 3200×2400 = the first-run 5x on this display, correct).
 
-**Codex review** (gpt-6.2-sol, high). Fixed: the pending mark is written before the swap (a run cut short after the swap
-is retried too), and a retry changes the file only while it is the marked one. Recorded, not changed (shared code, the
+**Codex review** (gpt-6.2-sol, high; a second one of the migration fix). Fixed: the pending mark is written before the
+swap (a run cut short after the swap is retried too); the change, the first one and every retry, happens only while the
+file is the one marked before the swap (a hash of its bytes, line endings included). Left: a mark that cannot be
+written (an unreadable settings file) is logged and the install goes on; the mark and the new file are not fsynced. Recorded, not changed (shared code, the
 same in HP1, or no site in these lifts): `fcomi` and parity (`jp`) readers after a zero-count shift are reported as
 `WARNING shift zero` rather than kept; a CL shift's reader reached past another arm's `cmp` could read an undeclared
 `_cf` (a compile error, not silent; none in either lift); the wake hand-off's count is per event, not per set; the

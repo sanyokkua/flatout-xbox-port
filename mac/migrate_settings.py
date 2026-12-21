@@ -52,8 +52,10 @@ def migrate_lines(lines):
     return kept, dropped
 
 
-def _digest(text):
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+def _digest(path):
+    """A hash of the file's bytes (line endings included)."""
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
 
 
 def _read_mark(pending):
@@ -63,10 +65,10 @@ def _read_mark(pending):
     return (lines[0].strip() if lines else ""), (lines[1].strip() if len(lines) > 1 else "")
 
 
-def _write_mark(pending, old_version, text):
+def _write_mark(pending, old_version, path):
     tmp = pending + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        f.write(f"{old_version}\n{_digest(text)}\n")
+        f.write(f"{old_version}\n{_digest(path)}\n")
     os.replace(tmp, pending)
 
 
@@ -76,9 +78,8 @@ def mark(player, old_version):
     path = os.path.join(player, OLD_FILE)
     if v is None or v >= FIRST_NEW or not os.path.exists(path):
         return 0
-    try:
-        with open(path, encoding="utf-8") as f:
-            _write_mark(os.path.join(player, PENDING), old_version, f.read())
+    try:                                            # a fresh mark: the file as it is right before the swap
+        _write_mark(os.path.join(player, PENDING), old_version, path)
     except OSError as e:
         print(f"LOG The settings of {old_version} could not be marked for the upgrade ({e.strerror or e}).")
         return 1
@@ -89,8 +90,8 @@ def migrate(player, old_version):
     v = version(old_version) if old_version else None
     path = os.path.join(player, OLD_FILE)
     pending = os.path.join(player, PENDING)
-    retry = v is None or v >= FIRST_NEW             # the replaced app is not 0.1.x: only a mark from before
-    if retry and not os.path.exists(pending):
+    marked = os.path.exists(pending)                # the mark from before the swap, or from a failed run
+    if (v is None or v >= FIRST_NEW) and not marked:
         return 0
     if not os.path.exists(path):
         if os.path.exists(pending):
@@ -99,14 +100,14 @@ def migrate(player, old_version):
     try:
         with open(path, encoding="utf-8") as f:
             text = f.read()
-        if retry:
+        if marked:
             old_version, digest = _read_mark(pending)
-            if digest != _digest(text):             # written by 0.1.2 since: the player's own file now
+            if digest != _digest(path):             # written by 0.1.2 since: the player's own file now
                 os.remove(pending)
                 print(f"LOG The settings were changed by this version since the last install; kept as they are.")
                 return 0
         else:
-            _write_mark(pending, old_version, text)
+            _write_mark(pending, old_version, path)
         kept, dropped = migrate_lines(text.splitlines(keepends=True))
         backup = os.path.join(player, BACKUP)
         if dropped:

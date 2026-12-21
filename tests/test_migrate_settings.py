@@ -91,6 +91,20 @@ class Migrate(unittest.TestCase):
         self.assertEqual(self.read(), "; FlatOut\nFO1_SCALE=200\n")
         self.assertFalse(os.path.exists(os.path.join(self.player, "settings-migrate.pending")))
 
+    def test_the_mark_from_before_the_swap_is_the_one_compared(self):
+        """A file changed between the mark and the change (a 0.1.2 save, or only its line endings) is kept."""
+        self.write(OLD_FO1)
+        subprocess.run([sys.executable, "-IB", SCRIPT, "--mark", self.player, "0.1.1"], check=True)
+        self.write(OLD_FO1.replace("\n", "\r\n"))
+        rc, out = run(self.player, "0.1.1")
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.read_bytes(), OLD_FO1.replace("\n", "\r\n").encode())
+        self.assertFalse(os.path.exists(os.path.join(self.player, "settings-migrate.pending")))
+
+    def read_bytes(self):
+        with open(self.ini, "rb") as f:
+            return f.read()
+
     def test_mark_before_the_swap(self):
         self.write(OLD_FO1)
         r = subprocess.run([sys.executable, "-IB", SCRIPT, "--mark", self.player, "0.1.1"], capture_output=True, text=True)
