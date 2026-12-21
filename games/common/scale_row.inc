@@ -35,21 +35,22 @@ static void picture_shape(const char *s, int dw, int dh, int *aw, int *ah) {
 }
 
 // Read every frame (a dynamic row that is always visible): each step's size in its choice, and the chosen step's size
-// and tier and the best step for the display in "What you will see".
+// and tier and the best step for the display in "What you will see". The sizes are what the renderer draws for the
+// Picture shape now and the Square Pixels row (render_width: with Square Pixels on, 16:9 is 853 columns at 1x).
 static int scale_row_update(void) {
   static std::string labels[SCALE_N], see;
-  scale_steps();
-  for (int i = 0; i < SCALE_N; i++) {
-    labels[i] = scale_choice_label_pct(GAME_BASE_W, GAME_BASE_H, k_scale_pct[i]);
-    k_scale_sized[i] = labels[i].c_str();
-  }
-  int dw = 0, dh = 0, aw = 4, ah = 3, chosen = SCALE_FALLBACK;
+  int dw = 0, dh = 0, aw = 4, ah = 3, chosen = SCALE_FALLBACK, square = nv2a_vk_square != 0;
   if (!overlay_host_display_pixels(&dw, &dh)) dw = dh = 0;
   picture_shape(std::getenv("RECOMP_SCREEN"), dw, dh, &aw, &ah);   // the Picture now
+  scale_steps();
+  for (int i = 0; i < SCALE_N; i++) {
+    labels[i] = scale_choice_label_pct(GAME_BASE_W, GAME_BASE_H, k_scale_pct[i], aw, ah, square);
+    k_scale_sized[i] = labels[i].c_str();
+  }
   for (int i = 0; i < SCALE_N; i++)
     if (k_scale_pct[i] == nv2a_vk_scale_pct) chosen = i;
   see = scale_help_steps(GAME_BASE_W, GAME_BASE_H, k_scale_pct[chosen], k_scale_pct, SCALE_N, dw, dh, aw, ah,
-                         GAME_SCALE_SMOOTH_MAX * 100, SCALE_FPS);
+                         GAME_SCALE_SMOOTH_MAX * 100, SCALE_FPS, square);
   if (g_scale_row) g_scale_row->see = see.c_str();
   return 1;
 }
@@ -62,13 +63,14 @@ static int scale_row_update(void) {
 
 // Resolution Scale starts at the best step for the display the game opens on, no higher than the game's smooth cap,
 // when the player has saved no choice (a saved value wins in the core). The host reads the display before it loads the
-// settings; an unknown display keeps 2x. Reset all asks again and goes back to this step. The step is for the default
-// Picture (4:3), the one Reset all also goes back to: the settings are not read yet here.
+// settings; an unknown display keeps 2x. The step is for the Picture now (RECOMP_SCREEN; its default 4:3 before the
+// settings are read): the core asks the rows again once every row is loaded and after Reset all, so a saved Picture
+// gives its own best step, and a quit-time save compares with that default.
 static void scale_row_default(OverlayRow *row) {
   int dw = 0, dh = 0, aw = 4, ah = 3;
   g_scale_row = row;
   if (!overlay_host_display_pixels(&dw, &dh)) dw = dh = 0;
-  picture_shape("4:3", dw, dh, &aw, &ah);
+  picture_shape(std::getenv("RECOMP_SCREEN"), dw, dh, &aw, &ah);
   scale_steps();
   row->def = default_scale_step(GAME_BASE_H, k_scale_pct, SCALE_N, SCALE_FALLBACK, dw, dh, aw, ah,
                                 GAME_SCALE_SMOOTH_MAX * 100);
