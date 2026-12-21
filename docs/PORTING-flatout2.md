@@ -401,3 +401,35 @@ disk (the port has none to offer, so logon is never reached from the menus), Fla
 Shared with FlatOut: cause, fix and evidence for both games in [PORTING-flatout.md](PORTING-flatout.md), "Engine fixes
 from the Harry Potter port". FlatOut 2: a scripted session from boot to its first Derby race replayed identical up
 to tick 1588 on 0.1.1 and on this version (2 runs each).
+
+## The settings menu and installer of every Xbox port (2026-12-21, 0.1.2)
+
+The same change as in FlatOut (PORTING-flatout.md, same title: pointer, Resolution Scale labels/help/first-run step,
+window title "FlatOut 2", the 0.1.x settings migration with `FO2_SCALE=200`). FlatOut 2's own figures:
+
+- Base 640×480 (the audit's 4x shot is 2560x1920). Default Picture 4:3, so the first run on the 16" M1 Pro is 5x.
+- **Cap measurement** (30 fps rule: p99 at most 34 ms, no second under 28 fps): a scripted session recorded on main
+  (de00df4: boot, a new profile, Career, the car shop, the first race, about 100 s of driving), replayed under the game
+  lock, window mode, the race part only (3,263 race batches, 3,228 flips per run):
+
+| Step | Replay | mean ms | p99 ms | max ms | lowest second | GPU ms p50 (p99 max) |
+|---|---|---|---|---|---|---|
+| 1x | identical | 33.33 | 33.67 | 33.9 | 29 fps | 4.1 (5.0) |
+| 2x | identical | 33.33 | 33.65 | 33.7 | 29 fps | 6.0 (8.4) |
+| 3x | identical | 33.33 | 33.68 | 33.9 | 29 fps | 8.4 (13.9) |
+| 4x | identical | 33.34 | 33.69 | 50.0 | 29 fps | 12.0 (18.1) |
+| 5x | identical | 33.33 | 33.69 | 33.9 | 29 fps | 13.2 (19.2) |
+| 6x | identical | 33.34 | 33.66 | 50.2 (one flip) | 29 fps | 13.7 (18.4) |
+| 7x | identical | 33.33 | 33.68 | 33.8 | 29 fps | 14.7 (22.9) |
+| 8x | identical | 33.34 | 33.68 | 33.8 | 29 fps | 17.6 (30.1) |
+
+  Every step passes: the cap is 8x (`games/flatout2/game.cmake`). At 8x the GPU's busiest frames come close to the
+  33 ms budget (30 ms); the 2026-12-18 bench on Pinegrove saw 29.8 fps and 12 stutters there, so 8x is the edge on an
+  M1 Pro. A display wants 8x only from 3840 lines (8K), so the first run never lands there on today's Macs.
+- **Determinism, the default must not change the race:** the recording (made at main's 2x) replayed with this build at
+  its first-run 5x: identical 3 of 5 runs, at 2x 1 of 1; main itself at 5x 2 of 3 and at 2x 1 of 1. The differing runs
+  (both builds) left the recording in the countdown (race clock -2940 against -2970 at tick 103 with every car's position
+  equal, or at tick 0), on a Mac busy with other sessions' builds (load 7 to 16). Every replay of the cap sweep (load about
+  3) was identical. So the flake is FlatOut 2's countdown under host load, in main too, not this change. Not fixed here.
+- Running game: full screen, mouse still: no pointer at 12 s and 24 s, the pointer with the menu open at 17 s; the
+  window is named "FlatOut 2".

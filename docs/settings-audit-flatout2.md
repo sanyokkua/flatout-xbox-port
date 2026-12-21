@@ -46,7 +46,7 @@ rise from left to right, the original or off first. Status words: `proven`, `par
 | Row (key) | Choices, default | Code | Proof | Status |
 |---|---|---|---|---|
 | Display mode (`RECOMP_FULLSCREEN`) | Window, **Full Screen** | host | both used in owner play tests | partly: no shots |
-| Resolution Scale (`FO2_SCALE`) | 1x ... 8x, **2x** | renderer | replay identical at 4x; shot 2560x1920 at 4x against 1280x960 at 2x | proven |
+| Resolution Scale (`FO2_SCALE`) | 1x, 1.5x ... 8x (each "Nx  W×H  tier", base 640×480), **the display's best step at 4:3, capped at 8x** (since 0.1.2; was 2x) | renderer; labels, help, first-run step `games/common/scale_row.inc` | replay identical at 4x; shot 2560x1920 at 4x against 1280x960 at 2x; a recorded session replayed identical at every whole step 1x-8x; cap measured (section 5) | proven |
 | Picture (`RECOMP_SCREEN`) | **4:3**, 16:9, Screen | Hor+ (`hooks.c`, `common/wideview.c`) | replay identical at 16:9 and Screen; shots: wider track, HUD at the edges in races, menus 4:3 in the middle | proven |
 | Show FPS (`RECOMP_FPS_COUNTER`), corner, size | **Off**, On | renderer overlay | replay identical; presented shot at batch 400: the counter in its corner (mean difference 0.18 over the frame, the rest unchanged) | proven |
 | Anti-Aliasing (`FO2_FXAA`) | Off, **On** | renderer (present) | replay identical; presented shot Off against On: mean difference 0.64, at the edges | proven |
@@ -71,3 +71,11 @@ Rows the game does not get:
   Every LOD distance x4: the race identical, and the presented frames at batches 400, 700 and 1,500 differ by 0.00,
   0.02 and 0.00 % of their bytes (no visible change: the far objects already keep their detailed models within the fog
   and the far plane). A row that shows nothing is not offered; the hook was removed.
+
+## 5. Resolution Scale: the first-run step and its cap (2026-12-21)
+
+- First run: the display's best step at the default Picture (4:3), no higher than `GAME_SCALE_SMOOTH_MAX` (8): 5x on the
+  M1 Pro's 3456×2234 display.
+- Cap (30 fps rule: p99 at most 34 ms, no second under 28 fps in a race): every whole step 1x-8x passed in a replayed
+  Career race under the game lock (p99 33.65 to 33.69 ms, lowest second 29 fps), every replay identical; at 8x the GPU's
+  busiest frames took 30 ms. Table: PORTING-flatout2.md, "The settings menu and installer of every Xbox port".

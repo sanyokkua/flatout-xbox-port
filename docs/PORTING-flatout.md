@@ -472,3 +472,59 @@ found in either game's lift. KeTickCount can still go back after a real wrap pas
 calling thread's TIB base. The NtSetEvent hand-off can match an unrelated wait. Bump offsets are decoded after
 filtering. The swizzled 0x3A format has no decoder. Signed channels are ignored on large textures and render
 targets. The hitch profiler can join two flips into one hitch.
+
+## The settings menu and installer of every Xbox port (2026-12-21, 0.1.2, both games)
+
+The Harry Potter Sorcerer's Stone port (hp1-xbox-port, 0.2.0) is the reference for the overlay and installer every Xbox
+port shares; FlatOut's lacked what it got in its 0.2.0 round. What was missing, and what changed:
+
+| Item | Before (0.1.1) | Now |
+|---|---|---|
+| Mouse pointer over the game | `SDL_ShowCursor` only: SDL2 hides it with cursor rects, which AppKit applies on a mouse event, so a still mouse could stay visible after the start or a switch to full screen | `overlay_host_cursor` hook (overlay.h); the SDL adapter calls it on each change and again after focus, size and show events; the Mac host answers `[NSCursor setHiddenUntilMouseMoves:]` (`apple_cursor_show`) |
+| Resolution Scale choices | "1x" .. "8x", static help | "Nx  W×H  tier" from the measured base 640×480 (both games: a 1x frame dump is 640x480, FlatOut 2's 4x shot 2560x1920), help with the chosen picture's tier and the display's best step (`games/common/scale_row.inc`, the overlay's step-list functions for the half steps 1.5x and 2.5x) |
+| First-run step | fixed 2x | `min(display's best step at the default 4:3 picture, GAME_SCALE_SMOOTH_MAX)`; the host reads the display's native pixels (`apple_display_native_pixels`, the mode flagged native) before it loads the settings; a saved step wins; Reset all asks the display again |
+| Window title | "NV2A (Metal)" | `game_title()`: "FlatOut", "FlatOut 2" |
+| Overlay code | HP1 0.1.x | HP1 0.2.0 plus the step-list functions and the Reset change from the Chamber of Secrets port's overlay branch; one addition: `scale_help_steps(..., smooth_fps)` names the rate the cap was measured at ("smooth 30 fps" here, 60 by default for the other ports) |
+| Installer | no settings migration | `mac/migrate_settings.py`, run by `install_steps.sh` after the app swap when the replaced app's `CFBundleShortVersionString` is older than 0.1.2 |
+
+**Why a migration.** 0.1.x wrote every row's value once the player changed any row (`settings_save` writes all rows),
+so a 0.1.1 `settings.ini` holds `FO1_SCALE=200` whether the player chose 2x or not, and a saved value wins over the new
+first-run step. The owner's rule from the HP1 port: only real choices carry over. Keys, values and every other default
+are the same in 0.1.2, so the script leaves out only `FO1_SCALE=200` / `FO2_SCALE=200`, once (gated by the old app's
+version, so a 0.1.2 player's own 2x is never touched), and keeps the old file as `player/settings-0.1.ini`. The folder
+layout and the saves (`saves/xboxrecomp/`) are the same in 0.1.0, 0.1.1 and 0.1.2: nothing else moves.
+
+**The smooth cap** (`GAME_SCALE_SMOOTH_MAX`, `games/<id>/game.cmake`). The rule for a 30 fps game: the highest step at
+which a seeded Career race keeps p99 frame time at most 34 ms and no second under 28 fps. Measured on an M1 Pro under the
+game lock, replaying a scripted session recorded on main (de00df4: boot, a new profile, Career, the first race, about
+100 s of driving with steering, crashes into the walls), window mode, every replay identical to the recording; the race part
+is the last flips of each run (`RECOMP_FRAME_CSV`), the GPU time from the renderer's `[ftime]` lines.
+
+FlatOut (Bay Amateur Run, 2,960 race batches, 2,925 flips per run):
+
+| Step | Replay | mean ms | p99 ms | max ms | lowest second | GPU ms p50 (p99 max) |
+|---|---|---|---|---|---|---|
+| 1x | identical | 33.33 | 33.68 | 33.8 | 29 fps | 3.6 (8.7) |
+| 2x | identical | 33.33 | 33.65 | 33.7 | 29 fps | 5.2 (8.4) |
+| 3x | identical | 33.33 | 33.67 | 33.8 | 29 fps | 6.7 (12.6) |
+| 4x | identical | 33.33 | 33.67 | 33.9 | 29 fps | 6.3 (15.5) |
+| 5x | identical | 33.33 | 33.65 | 33.9 | 29 fps | 12.2 (16.6) |
+| 6x | identical | 33.33 | 33.65 | 33.8 | 30 fps | 13.7 (18.2) |
+| 7x | identical | 33.34 | 33.68 | 44.9 | 29 fps | 13.1 (19.6) |
+| 8x | identical | 33.36 | 33.66 | 110.8 (one flip) | 28 fps | 13.7 (18.8) |
+
+(29 in "lowest second" is a 1-second bucket edge of a steady 30 fps.) Every step passes, so FlatOut's cap is 8x: the
+first run is the display's best step (5x on a 16" MacBook Pro). The one 111 ms flip at 8x was seen once. FlatOut 2's
+table is in PORTING-flatout2.md (also 8x).
+
+**Evidence** (2026-12-21, M1 Pro, 16" display 3456×2234):
+- Determinism: the recorded FlatOut session replayed with this build at its first-run default (5x; the recording ran at
+  main's 2x): IDENTICAL, 2,960 ticks; also each step above. FlatOut 2 (a countdown flake in main too): PORTING-flatout2.md.
+- Running game: full screen, mouse still, `screencapture -C` at 12 s (before the menu), 17 s (menu open) and 24 s (closed
+  again): the pointer drawn only at 17 s, in both games; the window list names the windows "FlatOut" and "FlatOut 2".
+  The overlay shot at first run shows "5x  3200×2400  4K" and "This is the best step for this display (3456×2234
+  pixels): the smallest step that fills its 2234 lines." (README screenshot).
+- Tests: `game_table` (labels, first-run step on 3456×2234 / 1920×1080 / 2560×1440 / unknown, capped, a saved
+  `FO1_SCALE=150` kept, Reset all on 1600×1200 at 16:9 back to the 4:3 step), `resolution_scale_test` (step lists,
+  "smooth 30 fps"), `sdl2_key_test` (the pointer hook calls), `tests/test_migrate_settings.py`,
+  `tests/test_install_steps.py` (`SettingsFromOldVersion`).

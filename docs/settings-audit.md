@@ -49,7 +49,7 @@ menu buttons by wall time, so the run never reached the race. The step lock does
 | Row (key) | Choices, default | Code | Proof | Status |
 |---|---|---|---|---|
 | Display mode (`RECOMP_FULLSCREEN`) | Window, **Full Screen** | host (`mac_main.c`) | window switch seen in runs | partly: not audited with shots |
-| Resolution Scale (`FO1_SCALE`) | 1x ... 8x, **2x** | renderer (`nv2a_vk_scale_pct`) | replay identical at 4x; bench at 1x, 4x, 8x: 30 fps, p99 33.9 ms, 100.1 % speed (README, Performance) | done |
+| Resolution Scale (`FO1_SCALE`) | 1x, 1.5x ... 8x (each "Nx  W×H  tier", base 640×480: a 1x dump is 640x480), **the display's best step at 4:3, capped at 8x** (since 0.1.2; was 2x) | renderer (`nv2a_vk_scale_pct`); labels, help and first-run step `games/common/scale_row.inc` | replay identical at 4x; a recorded session replayed identical at every whole step 1x-8x and at the first-run 5x; cap measured: every step held 30 fps in a race (section 5) | proven |
 | Picture (`RECOMP_SCREEN`) | **4:3**, 16:9, Screen | Hor+ in `view.c` (frustum `0x160520`, particle cull `0x894A0` kept 4:3, 2D queue `0x13D440` / `0x13D3F0`); race HUD at the edges (`engine/src/common/wideview.c`) | replay identical at 16:9 (also with the edge HUD); shots of race, menus and a movie (section 4); Screen on a 16:10 display in the owner's play test 5 (recording, README screenshots) | partly: split screen not audited |
 | Show FPS (`RECOMP_FPS_COUNTER`), corner, size | **Off**, On | renderer overlay | replay identical | partly: shots pending |
 | Anti-Aliasing (`FO1_FXAA`) | Off, **On** | renderer | replay identical | partly: shots pending |
@@ -94,3 +94,13 @@ and sun flares, projected with the wide camera, are not squeezed.
   4:3 (run a1_w169b, 2,994 batches). Seen in play test 5 at Screen on a 16:10 display (README screenshots).
 - Not audited yet: Screen on a display narrower than 16:9, split screen, names and flares at the sides.
 
+
+## 5. Resolution Scale: the first-run step and its cap (2026-12-21)
+
+- **Base:** a 1x frame dump (`RECOMP_GL_DUMP`) of the menus' 3D is 640x480; the steps' sizes are 640x480 times the step.
+- **First run:** the best step for the display at the default Picture (4:3), `default_scale_step` over the row's ten
+  steps, no higher than `GAME_SCALE_SMOOTH_MAX` (8). On the M1 Pro's 3456×2234 display: 5x (shot in the README).
+- **Cap measurement** (rule for a 30 fps game: p99 at most 34 ms and no second under 28 fps in a race): a scripted session
+  recorded on main, replayed under the game lock at 1x to 8x, every replay identical. Every step passed (p99 33.65 to
+  33.68 ms; 8x had one 111 ms flip, lowest second 28 fps). Table and method: PORTING-flatout.md, "The settings menu and
+  installer of every Xbox port".

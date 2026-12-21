@@ -1,6 +1,29 @@
 # Changelog
 
-## 0.1.2 (unreleased): engine fixes from the Harry Potter ports
+## 0.1.2 (unreleased): engine fixes from the Harry Potter ports, the settings menu of every Xbox port
+
+Installed 0.1.0 or 0.1.1? Open the new installer and choose **Rebuild** for each game: it does not ask for the disc again,
+and your saves and settings stay (see Resolution Scale below for the one exception).
+
+### Settings menu, window and installer (the same as in the other Xbox ports, 2026-12-21)
+
+- Resolution Scale starts at the best step for your display (the smallest that fills its height at the default 4:3
+  picture: 5x on a 16" MacBook Pro, 3x on a 1440p monitor, 2.5x on a 1080p one, 2x when the display is unknown), never
+  above the highest step that held 30 fps in a race on an M1 Pro (in both games every step did, up to 8x), until you
+  choose one. A step you chose is kept. Each choice shows its size and tier ("4x  2560×1920  2K"), and the help names
+  the chosen picture ("5x = 3200×2400 (4K UHD 2160p)") and the best step for the display the window is on.
+- Upgrading from 0.1.0 or 0.1.1: those versions wrote every setting as soon as you changed any one, so a saved 2x is
+  most often the old fixed default. The installer leaves that one value out once (the game then starts at the
+  display's step); any other scale you chose, and every other setting, stays. The old file is kept as
+  `player/settings-0.1.ini`.
+- The mouse pointer is hidden over the game at once, also when the mouse does not move: before, it could stay in the
+  middle of the screen after the start or after switching to full screen until the mouse moved. It shows only while the
+  settings menu is open, and is hidden again after Cmd+Tab back and window size changes.
+- The game window is titled "FlatOut" or "FlatOut 2" (was "NV2A (Metal)").
+- The settings menu's shared code is the Harry Potter ports': a controller seen twice by SDL is opened and closed once,
+  long choices are drawn smaller instead of cut, Reset all settings asks the display again.
+
+### Engine fixes
 
 Shared engine fixes brought over from the Harry Potter and the Sorcerer's Stone port (hp1-xbox-port), for both games.
 No change to the races: seeded replays of a session from boot to a Career race are identical on this version and on
