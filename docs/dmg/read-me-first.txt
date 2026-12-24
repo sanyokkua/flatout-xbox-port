@@ -1,25 +1,27 @@
-FlatOut for Mac
-===============
+FlatOut and FlatOut 2 for Mac
+=============================
 
-You need: an Apple Silicon Mac (M1 or newer) with macOS 15 or later, about 3.5 GB of free disk space while installing
-(about 1.4 GB after), and your own disc image (.iso) of FlatOut for the original Xbox, USA.
-This release installs FlatOut. FlatOut 2 is not released yet.
+You need: an Apple Silicon Mac (M1 or newer) with macOS 15 or later, about 3.5 GB of free disk space for each game while
+installing, and your own disc image (.iso) of FlatOut (USA) or FlatOut 2 (USA/Europe) for the original Xbox.
+One installer serves both games.
 
-1. Drag "FlatOut Installer" to Applications and open it.
+1. Open "FlatOut Installer" right here in this disk image. There is no need to copy it to Applications.
    The first time, macOS blocks it (it isn't signed by Apple): open System Settings > Privacy & Security,
    scroll down and click "Open Anyway" next to the installer, then confirm.
 2. Drop your disc image (or a folder with the game's files) on the installer window, or click to choose it.
    The installer shows which game it found before it writes anything. Check where the app, the game's files, the
    saves and the logs go (you can change each place), then press Install.
-   It copies the game's files (1.3 GB), translates the game's program to C and compiles it on your Mac, step by step
-   (about 2 minutes on an M1 Pro, once). You can stop at any moment: it then removes what it wrote.
+   It copies the game's files (FlatOut 1.3 GB, FlatOut 2 2.2 GB), translates the game's program to C and compiles it on
+   your Mac, step by step (a few minutes, once). You can stop at any moment: it then removes what it wrote.
    If it says Apple's Command Line Tools are missing, open Terminal, type xcode-select --install, wait until it
    finishes and press Try again.
-3. "FlatOut" is put in Applications and opens when it is ready. You can delete the disc image and the installer
-   afterwards. Open the installer again for Play, Rebuild or Remove. Remove keeps your saves unless you tick the box.
+3. The game is put in Applications and opens when it is ready. You can delete the disc image and the installer
+   afterwards. Open the installer again to add the other game, or for Play, Rebuild or Remove.
+   Update from an older version: open the new installer and choose Rebuild. It does not ask for the disc again, and
+   your saves and settings stay. Remove keeps your saves unless you tick the box.
    Settings menu: Back + Start on a controller, F1 (fn+F1 on a MacBook) or Cmd+,. Full screen on/off: F11.
    In a race, opening the menu pauses the game.
 
-Your files: ~/Library/Application Support/FlatOut (the game's saves are in saves/UDATA/454d0009).
+Your files: ~/Library/Application Support/FlatOut and ~/Library/Application Support/FlatOut 2.
 
 This DMG holds no game code and no game data. Details, credits and the source: https://github.com/sanyokkua/flatout-xbox-port

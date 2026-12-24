@@ -369,7 +369,16 @@ void sub_00272799(void)
     }
 }
 
-/* D3D Swap (esi = the device; the present NOP method's interval from [0x1C9E8C]): the step lock counts frames here. */
+/* D3D's Swap: a frame ends here, and the Picture row's shape is taken over (steplock.h). The present below is not on
+ * every Swap's path, so it cannot report that. */
+extern void sub_001C5ED0_gen(void);
+void sub_001C5ED0(void)
+{
+    sl_frame_end();
+    sub_001C5ED0_gen();
+}
+
+/* D3D Swap's present (esi = the device; the present NOP method's interval from [0x1C9E8C]): the step lock counts frames here. */
 extern void sub_001C5D80_gen(void);
 void sub_001C5D80(void)
 {

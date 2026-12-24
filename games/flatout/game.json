@@ -5,7 +5,9 @@
   "disc": "FlatOut (USA)",
   "prefix": "FO1",
   "bundle_id": "io.github.sanyokkua.flatout-xbox.flatout",
+  "category": "public.app-category.racing-games",
   "ready": true,
+  "record_whole_session": true,
   "not_ready_message": "",
   "xbe": {
     "title_id": "0x454D0009",
@@ -39,5 +41,6 @@
     "flatout.bfs",
     "data"
   ],
+  "data_files": ["*.bfs", "*.fsb", "*.xmv"],
   "space_needed_mb": 3500
 }

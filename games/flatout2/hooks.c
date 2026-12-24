@@ -245,7 +245,16 @@ void sub_002DDBF7(void)
     }
 }
 
-/* D3D's Swap: the title still presents. */
+/* D3D's Swap: a frame ends here, and the Picture row's shape is taken over (steplock.h). The present below is not on
+ * every Swap's path, so it cannot report that. */
+extern void sub_00248B20_gen(void);
+void sub_00248B20(void)
+{
+    sl_frame_end();
+    sub_00248B20_gen();
+}
+
+/* D3D Swap's present: the title still presents. */
 extern void sub_002489D0_gen(void);
 void sub_002489D0(void)
 {

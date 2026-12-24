@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.1.3 (2026-12-24)
+
+For FlatOut and FlatOut 2.
+
+### Fixes
+
+- Enter is only the A button now; it also pressed Start and could open the pause menu. Start is P. Keys you changed stay.
+- Changing Picture takes effect at once, in menus and in races.
+- A settings change that could not be saved is tried again when you quit.
+
+### Improvements
+
+- Installer: Rebuild and Remove in a copied install no longer touch the files of the original.
+
+### Technical changes
+
+- The engine, settings menu, installer and tools now come from one shared code base (porting-kit), the same in all Xbox ports.
+- The game's code is translated by the newer translator, which follows the Xbox processor more exactly.
+- The game's memory is laid out the same way at every start.
+
+Already installed? Open the new installer and choose **Rebuild**: it does not ask for the disc again. Your saves and settings stay.
+
 ## 0.1.2 (2026-12-21): engine fixes from the Harry Potter ports, the settings menu of every Xbox port
 
 Installed 0.1.0 or 0.1.1? Open the new installer and choose **Rebuild** for each game: it does not ask for the disc again,

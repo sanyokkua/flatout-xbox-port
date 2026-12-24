@@ -73,6 +73,9 @@ the game never renders one, so there is nothing to refresh), and no **Square Pix
 
 ## 4. Picture (Hor+)
 
+Changed while the game runs, the new shape is taken over at the next frame (D3D's Swap, `sl_frame_end`): seen in a menu
+and in a race (2026-12-24, docs/PORTING-flatout.md).
+
 FlatOut draws 4:3 only. 16:9 and Screen ask it for a wider view into the same picture: the frustum of the six seen views
 (race camera, menu scenes, sky dome, direction arrow) is widened after `0x160520`, the height stays; HUD, menus and text
 are squeezed to their 4:3 shape in the middle at the two 2D queue functions; full-width fades stay full; opponent names

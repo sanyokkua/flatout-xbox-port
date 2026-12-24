@@ -16,3 +16,5 @@ const char *game_log_name(void) { return "flatout"; }
  * settings loader before the host sets the picture's shape (mac_main.c). */
 
 int game_main(void) { return recomp_boot("FlatOut (Xbox)", 0); }
+
+int game_stick_range(void) { return 0; }            /* the sticks pass as they are, as before the shared code */

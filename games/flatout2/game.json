@@ -5,7 +5,9 @@
   "disc": "FlatOut 2 (USA, Europe)",
   "prefix": "FO2",
   "bundle_id": "io.github.sanyokkua.flatout-xbox.flatout2",
+  "category": "public.app-category.racing-games",
   "ready": true,
+  "record_whole_session": true,
   "xbe": {
     "title_id": "0x454D0020",
     "sections": [
@@ -37,5 +39,6 @@
     "flatout2.bfs",
     "Data"
   ],
+  "data_files": ["*.bfs", "*.fsb", "*.xmv"],
   "space_needed_mb": 3500
 }

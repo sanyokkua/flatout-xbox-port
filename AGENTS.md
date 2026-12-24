@@ -1,62 +1,88 @@
 # AGENTS.md: FlatOut and FlatOut 2 (Xbox) for Mac
 
-*FlatOut* (Xbox, USA, 2005) and later *FlatOut 2* (Xbox, 2006) as native Apple Silicon macOS apps by static
-recompilation, in one repo: xboxrecomp's lifter turns a game's `default.xbe` into C, a runtime stands in for the Xbox
-(kernel, NV2A, APU, USB pad), a Metal renderer and a Mac host run it. The player supplies their own disc image; the
-DMG holds no game code. Read [README.md](README.md), then [docs/PORTING-flatout.md](docs/PORTING-flatout.md) (cause,
-fix, evidence for every step) and the porting kit (https://github.com/sanyokkua/porting-kit): `docs/platforms/xbox.md`,
-`docs/migration.md`.
+## What it is
 
-## Status (2026-12-21: 0.1.1 released; 0.1.2 in test: HP1 engine fixes (3q-3t, 3w), the shared Xbox overlay and installer (3x))
+*FlatOut* (Xbox, USA, 2005) and *FlatOut 2* (Xbox, 2006), one repo and one installer, as native Apple Silicon macOS apps
+by static recompilation. The player supplies their own disc image. xboxrecomp's lifter turns `default.xbe` into C; our
+runtime, Metal renderer and Mac host run it.
 
-| Area | FlatOut | FlatOut 2 |
-|---|---|---|
-| Boot, movies, menus, races, saves | work; 6 owner play tests (2026-12-17 to 2026-12-19) | work; 7 owner play tests (2026-12-17 to 2026-12-19), 2 owner races recorded and replayed |
-| Network (Xbox Live, System Link) | offline: System Link shows the game's cable message; Xbox Live's dashboard hand-off is refused, back to sign-in (`launch_policy.h`) | the same (Multiplayer has Party Mode and Splitscreen) |
-| Game speed | step lock (30 fps) on by default; seeded races identical at 1x/4x and under a stall | the same |
-| Pause from the settings menu | the game's own pause menu | the same |
-| Settings rows | every row replay-proven (`docs/settings-audit.md`); Picture with edge HUD; no Detail Distance / Reflections (measured: nothing to show) | every row replay-proven (`docs/settings-audit-flatout2.md`); no Effects (own bloom), no Detail Distance / Reflections |
-| 60 fps (Tweaks) | 100 % speed, race differs (in its help), off by default | the same |
-| Overlay | HP1 0.2.0's overlay (0.1.2): pointer hidden at once over the game (`overlay_host_cursor`, NSCursor), only shown with the menu open; Resolution Scale "Nx  W×H  tier" (base 640×480), help with the display's best step, first run = min(best step for the Picture, cap 8x), stored only once chosen (HP1 3x round, `backport/hp1-3w-3x`); window title "FlatOut" | shared; cap 8x as well (measured) |
-| Installer, DMG | multi-game (schema 2); headless install/rebuild/remove/stop checked; 0.1.2: an upgrade from 0.1.0/0.1.1 drops only the old default `FO1_SCALE=200` once (`mac/migrate_settings.py`), saves untouched (checked over a real 0.1.1 install) | the same (`FO2_SCALE=200`) |
-| Sound | clean; the engine sound fixed (Xbox stereo mix, linear limiter, smoothed volume, Hermite) and heard by the owner on 2026-12-19 | shared APU, the same |
-| Release | 0.1.2, 2026-12-21 (tags `v0.1.0`, `v0.1.1`, `v0.1.2`) | the same releases |
+- Ids `flatout` (variables `FO1_*`) and `flatout2` (`FO2_*`), XDK 5849.
+- Version: 0.1.3 (`VERSION`), released.
+- Status: both playable offline, with owner play tests.
 
-## Layout
+## Read first
 
-- `engine/`: shared code. `xboxrecomp/` runtime and lifter; `src/apple/` Mac host; `src/common/` boot, pad; `src/xdk/`
-  XDK 5849 library hooks shared by both games. It names no game (`tests/shared_neutral.sh`).
-- `games/<id>/`: one folder per game: `game.cmake`, `game.json`, `lift.env`, `seed_functions.json`, `hooks.c` (the one
-  file of hand-written replacements the lifter reads), `pause.c`, `options.cpp`; shared rows `games/common/engine_rows.inc` and the table test `games/common/tests/`.
-- `overlay/`, `installer/`, `mac/`, `tools/`, `tests/`, `docs/`.
+- [README.md](README.md): "Known issues and limits".
+- [docs/PORTING-flatout.md](docs/PORTING-flatout.md), [docs/PORTING-flatout2.md](docs/PORTING-flatout2.md): cause, fix,
+  evidence.
+- [docs/settings-audit.md](docs/settings-audit.md), [docs/settings-audit-flatout2.md](docs/settings-audit-flatout2.md):
+  each row's proof.
+- The porting kit (https://github.com/sanyokkua/porting-kit): `docs/shared-code.md`, `docs/platforms/xbox.md`,
+  `docs/games/flatout-xbox.md`, `docs/games/flatout-2-xbox.md`.
 
-## Build and test
+## Shared code
 
-- Python: `.venv` (`capstone==5.0.9`, `pytest`). Lift: `engine/tools/regen.sh <id>` with `GAME_XBE` and
-  `RECOMP_GEN_DIR` outside the repo (`LIFT_ONLY=1` after editing `hooks.c`).
-- Build: `cmake -S engine -B <build> -DGAME=<id> && ninja -C <build>`; tests: `ctest` in the build folder; lifter tests:
-  `python -m pytest tools/recomp tools/disasm` from `engine/xboxrecomp` (11 known failures, the same as NFSU's tree).
-- Proof runs: `FO1_SEED`, `FO1_PAD_STEPS`, `FO1_PAD_MS`, `FO1_STEP_LOG`, `FO1_STALL`, `FO1_PAD_RECORD/REPLAY`,
-  `FO1_SHOT_STEPS` + `FO1_SHOT_DIR`; FlatOut 2 the same with `FO2_` (shared `engine/src/common/steplock.c`, per-game
-  addresses). `tools/record_play.sh <id> <dir>` records a whole session (boot, menus, races) and
-  `tools/record_play.sh --replay <id> <dir> [binary] [VAR=value]` replays it and prints "IDENTICAL: N ticks" or the
-  first tick that differs. Compare step logs before the `|`
-  (the host fields after it differ by design); car heap addresses move with the Resolution Scale, compare positions.
-- `RECOMP_SHOT_PRESENTED=1` takes shots of the presented frame (after FXAA, gamma, bloom, the FPS counter).
+- The files listed in `kit.lock` (under `engine/ overlay/ installer/ mac/ tools/ tests/ games/common/`) are the porting
+  kit's and are **never edited here**.
+- A shared fix goes into the kit first, with its test, then to all ports in batches (the kit's
+  `tools/kit_sync.py pull`). `tools/kit_check.py` stops a push or a DMG while a shared file differs.
+- This repo owns: `games/flatout/` and `games/flatout2/` (hooks, seeds, settings table, pause, tests, upgrade),
+  `installer/installer.json`, `docs/`, README, CHANGELOG, VERSION, the licences and notices.
 
-## Working rules
+## Commands
 
-- The games must believe the console is offline: every online path ends in the game's own message or a harmless
-  return, never a crash, a hang or the app closing (kernel: `PhyGetLinkState` 0, `launch_policy.h`).
-- Throwaway `HOME` for every run of a built game or the installer. No game code or data in any commit
-  (`tools/publish_check.sh`). Never run Windows executables.
-- Determinism check before merging engine changes that can touch the game's logic, clock, input or graphics commands:
-  the seeded step-log route at the default and at 4x must stay identical.
-- A setting may only make the game better; what cannot be proven is off by default and marked experimental.
-- Clean-room rule: no code from other ports (including the FlatOut 2 Switch/Linux port); facts and ideas only.
-- Git: small commits on a feature branch; push, tag, release or a new GitHub repo only with the owner's OK, each time.
+From the repo root; disc files go to the ignored `game/<id>/`. Shown for `flatout`; `flatout2` alike (no own Python
+tests).
 
-## Licence
+```sh
+python3 -m venv .venv && .venv/bin/pip install 'capstone<6' pytest
+tools/build_deps.sh                                          # SDL3, sdl2-compat -> build/deps
+python3 mac/copy_disc.py --game flatout <disc image> game/flatout
+GAME_XBE=game/flatout/default.xbe tools/build_release.sh flatout # lift (when stale) and build
+tools/relift.sh flatout                                      # after a build: full lift again, stub check, rebuild
+ctest --test-dir build/release/flatout
+installer/test.sh
+.venv/bin/python -IB -m unittest discover -s tests -p 'test_*.py'
+.venv/bin/python -IB -m unittest discover -s games/flatout/tests -p 'test_*.py'
+(cd engine/xboxrecomp && ../../.venv/bin/python -m pytest tools/recomp tools/disasm)
+RECOMP_NO_DIALOG=1 tools/smoke.sh flatout 75                 # boot check with frame dumps
+HOME=<scratch> tools/play.sh flatout                         # play this build
+tools/record_play.sh flatout <dir>                           # record a session
+tools/record_play.sh --replay flatout <dir>                  # IDENTICAL, or the first tick that differs
+tools/make_dmg.sh <FlatOut disc> <FlatOut 2 disc>            # installer DMG, checked for game code
+python3 tools/kit_check.py .
+tools/publish_check.sh                                       # before every push
+```
 
-GPL-3.0-or-later as a whole because of the inherited xboxrecomp parts (no upstream licence for nfsu1-sw's fixes; xemu's
-APU under LGPL-2.1). Files written for this project are MIT (SPDX line). See NOTICE and THIRD_PARTY_NOTICES.md.
+## Traps
+
+- After a lift: `RECOMP_GEN_DIR="$PWD/build/gen/flatout" tools/stubcheck.py flatout` (no stub may be real code),
+  `tools/switchaudit.py flatout`.
+- One lift at a time, also across games: the toolkit's intermediate output folders are shared.
+- Look at the smoke test's frame dumps: a run can pass and still draw the wrong picture. A replay counts as progress
+  only while it is identical to its recording.
+- Proof runs: `FO1_SEED`, `FO1_PAD_STEPS`, `FO1_PAD_MS`, `FO1_STEP_LOG`, `FO1_STALL`, `FO1_PAD_RECORD` /
+  `FO1_PAD_REPLAY`, `FO1_SHOT_STEPS` + `FO1_SHOT_DIR` (FlatOut 2: `FO2_`); `RECOMP_SHOT_PRESENTED=1` shoots the
+  presented frame.
+- Compare step logs only before the `|` (host fields follow). Car heap addresses move with Resolution Scale: compare
+  positions.
+- The games must believe the console is offline: every online path ends in the game's own message or a harmless return,
+  never a crash, hang or exit (kernel `PhyGetLinkState` 0, `launch_policy.h`).
+- The lifter's pytest run had 11 known failures: compare the list before and after a lifter change.
+
+## Hard rules
+
+- No game code or data in any commit or release (discs, executables, game files, lifted C).
+- No physics or gameplay change in the default. A setting may only make the game better; what cannot be proven is off by
+  default and marked experimental. Choices rise from left to right, the original first.
+- A change that can touch logic, clock, input or graphics commands: the seeded replay must stay identical before and
+  after (step logs), and pictures at the same steps must match or each difference be explained.
+- Throwaway `HOME` for every run of a built game or the installer (`RECOMP_NO_DIALOG=1` when scripted). Never touch real
+  saves. Never run Windows executables. Stop only your own processes, by id, never by name pattern.
+- Own code only: no code from other ports; ideas and facts may be used. Draw with Metal directly.
+- Small commits on a feature branch. No push, tag, release or repository change without the owner's OK, each time. No
+  attribution lines in commits.
+- After a piece of work, update README (status, known issues), CHANGELOG, the porting log of the game, its settings
+  audit and the kit's game notes.
+- Licence: GPL-3.0-or-later as a whole (inherited GPL parts), own files MIT (SPDX line); keep every licence and credit
+  (NOTICE, THIRD_PARTY_NOTICES.md).

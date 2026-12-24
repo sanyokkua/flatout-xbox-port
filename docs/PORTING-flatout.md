@@ -621,3 +621,55 @@ Replayed with the same build on a quiet Mac:
 
 Open (proof tooling only): time FlatOut's menu presses from game events, and find the FlatOut 2 front-end allocation
 difference. The recordings are kept outside the repo for that work.
+
+## The porting kit's shared code (2026-12-23/24; both games)
+
+`engine/`, `overlay/`, `installer/`, `mac/`, `tools/`, `tests/` and `games/common/` are now a byte-identical copy of the
+porting kit's `shared/` (`kit.lock` names the kit commit, `tools/kit_check.py` checks it). This repo's copy was older:
+nothing of its own had to stay in a shared file. Removed: unused parts of the vendored toolkit and the NFS Underground 2
+bench tools. Moved into `games/<id>/`: the settings-table checks and the 0.1.x settings upgrade (`installer/`).
+
+Changes for these games:
+- **Lifter:** FlatOut 843 and FlatOut 2 803 functions are lifted differently (mostly flag handling); 647 and 595 of
+  them can behave differently. One empty FlatOut function (8 bytes of `int3`) is gone.
+- **Enter** is A only. **Upgrade:** the old scale default is left out only when the mark written before the app swap
+  exists, so a failed mark never leads to a later change of the new version's own file.
+- Sticks pass as before (`game_stick_range` 0).
+- **Picture while running (S32).** The shared renderer takes a new shape over only when the game reports the end of its
+  frame. The hooks here sat on D3D Swap's present (`0x1C5D80`, FlatOut 2 `0x2489D0`), which these games' Swap does not
+  call in normal play, so a change did nothing until the next start. `sl_frame_end()` now sits on D3D's Swap itself
+  (`0x1C5ED0`, `0x248B20`); the step lock is not touched. Seen in menus (both games) and in a race (FlatOut: wider view,
+  HUD at the edges).
+
+Evidence, against a build of v0.1.2 with the same inputs:
+- Scripted recordings, step logs equal: FlatOut 2,960 ticks, FlatOut 2 3,263 ticks. FlatOut: 6 of 6 on both builds;
+  FlatOut 2: 3 of 3 (plus 2 of 2 with the fixed replay header); v0.1.2 itself left the FlatOut 2 recording once in 4.
+- The owner's FlatOut recording: identical through its whole first race (14,074 ticks) on both builds; both leave it at
+  the second race's start.
+- The owner's FlatOut 2 recording reached no race on either build.
+- The car's 16 KB at FlatOut's start signal (tick 157) are byte-identical in 6 runs of each build.
+
+**Replay proofs need the kit's replay fix.** The pinned kit delivers a menu row only after a race has ended. FlatOut's
+last menu release can still be pending when the race starts, then every later row waits behind it and the intro is not
+skipped (1 of 7 replays matched). The FlatOut proofs above with 6 of 6 use a diagnosis build with the kit's corrected
+`steplock_logic.h` (a menu row goes by its own key, as in v0.1.2); the game build here does not have it yet. Players are
+not affected: this is the pad replay tool only.
+
+One replay of 12 with the corrected rule left the recording at tick 157 in the car hash only (positions, race clock and
+random state equal). The hashes keep their low 12 bits, which fits a heap address moved by a multiple of 4 KB; no dump of
+that run exists, so this is not proven. It did not recur in 6 further runs.
+
+### The final kit and 0.1.3 (2026-12-24)
+
+- Shared code: the porting kit's commit 6abe594 (`kit.lock`). The guest heap allocates in an order that does not depend
+  on host scheduling; the pad replay rule for a menu row pending at a race's start is fixed, so the proofs need no
+  diagnosis build any more; `record_play.sh` records and replays whole sessions (`record_whole_session`).
+- **Movies after a slowdown** (the fault of the HP1 port): measured, not present, no hook. The game was stopped 12 ms of
+  every 32 ms for 15 s during the boot movies. FlatOut: the intro's sound lasts 56.05 s with and without it (stutter
+  over the movies from 10 s, and again from 25 s). FlatOut 2: the sound's timeline is the same with and without it.
+- **Replays on this build** (one per game, scripted recordings from v0.1.2): race clock, random state and every car's
+  position are the recording's over the whole race (FlatOut 2,960 ticks, FlatOut 2 3,263). The car-state hash differs
+  from FlatOut tick 157 on and from FlatOut 2 tick 0 on, where the cars also sit 0x1000 lower in the heap: the changed
+  heap order, which the hash sees in the addresses the cars hold. Two runs of this build agree in every field. A
+  hash-exact proof needs new recordings; the single tick-157 miss seen earlier that day fits the same boot heap race,
+  which this kit removes (not proven).

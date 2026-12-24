@@ -12,3 +12,5 @@ const char *game_log_name(void) { return "flatout2"; }
 /* The step lock (game_steplock_*) is in engine/src/common/steplock.c, with this game's table in hooks.c. */
 
 int game_main(void) { return recomp_boot("FlatOut 2 (Xbox)", 0); }
+
+int game_stick_range(void) { return 0; }            /* the sticks pass as they are, as before the shared code */

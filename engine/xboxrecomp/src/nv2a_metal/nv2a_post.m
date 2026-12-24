@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "mtl_util.h"
 #include "nv2a_post.h"
 #include "../kernel/video_gamma.h"
 
@@ -35,7 +36,7 @@
 extern volatile int nv2a_vk_scale_pct, nv2a_vk_fxaa, nv2a_vk_aniso, nv2a_vk_square;
 extern volatile int nv2a_mtl_fps_overlay;
 extern int xbox_video_widescreen(void);
-extern double xbox_video_aspect(void);
+extern double xbox_video_shown_aspect(void);
 extern long long xbox_vblank_period_us(void);
 extern long long xbox_vblank_next_us(void);
 extern void xbox_vblank_nudge(long long us);
@@ -208,8 +209,11 @@ static float fx_depth_at(depth2d<float, access::read> d, int2 p) {
     int2 last = int2(d.get_width(), d.get_height()) - 1;
     return d.read(uint2(clamp(p, int2(0), last)));
 }
-/* stored depth (D3D perspective, 0..1) -> distance; nf = near, far */
+/* stored depth (D3D perspective, 0..1) -> distance; nf = near, far. A negative near: W-buffer depth, already
+ * linear, and -near is the distance of depth 1 */
 static float fx_distance(depth2d<float, access::read> d, int2 p, float2 nf) {
+    if (nf.x < 0.0)
+        return fx_depth_at(d, p) * -nf.x;
     return nf.x / max(1.0 - fx_depth_at(d, p) * (1.0 - nf.x / nf.y), 1e-6);
 }
 
@@ -315,14 +319,15 @@ static struct {
     int present_ok, scene_ok;
 } s_pipe;
 
-/* Settings: RECOMP_GAMMA, RECOMP_AO, RECOMP_BLOOM, RECOMP_POST_DEBUG, RECOMP_AO_NEAR/FAR/FADE. */
+/* Settings: RECOMP_GAMMA, RECOMP_AO, RECOMP_BLOOM, RECOMP_POST_DEBUG, RECOMP_AO_NEAR/FAR/FADE/WFAR. */
 static struct {
     int stale;
     float curve[4];                     /* exponent, tint r g b */
     int occlusion, debug;
     float bloom;
     float near_z, far_z, fade_far;
-} s_cfg = { 1, { 1, 1, 1, 1 }, 0, 0, 0.35f, 0.5f, 10000.0f, 60.0f };
+    float w_far;                        /* W-buffer depth: the distance of stored depth 1 */
+} s_cfg = { 1, { 1, 1, 1, 1 }, 0, 0, 0.35f, 0.5f, 10000.0f, 60.0f, 480.0f };
 
 /* The surface that depth-tested draws voted for as this frame's 3D scene. */
 typedef struct {
@@ -391,6 +396,9 @@ static void load_settings(void)
     env_float("RECOMP_AO_NEAR", &s_cfg.near_z);
     env_float("RECOMP_AO_FAR", &s_cfg.far_z);
     env_float("RECOMP_AO_FADE", &s_cfg.fade_far);
+    env_float("RECOMP_AO_WFAR", &s_cfg.w_far);
+    if (!(s_cfg.w_far > 0.0f))
+        s_cfg.w_far = 480.0f;
     fprintf(stderr, "[post] gamma %s, ambient occlusion %s, bloom %.2f%s\n", looks[look].name,
             s_cfg.occlusion ? "on" : "off", s_cfg.bloom, s_cfg.debug ? " (debug: occlusion only)" : "");
 }
@@ -438,6 +446,10 @@ void nv2a_post_init(const NvPostHost *h)
 {
     id<MTLLibrary> lib;
     s_host = *h;
+    /* RECOMP_FPS_COUNTER=1 turns the counter on once, at start (not at the first drawable); Cmd+Option+F and the
+     * overlay row can still turn it off (the switch is the shared global, not a separate force) */
+    if (mu_fps_counter_env(getenv("RECOMP_FPS_COUNTER")))
+        nv2a_mtl_fps_overlay = 1;
     s_inited = 1;
     load_settings();
 
@@ -605,7 +617,7 @@ static void apply_scene_effects(const NvPostSurf *s, const NvPostDepth *d)
     const uint32_t glow_w = w >= 4 ? w / 4 : 1, glow_h = h >= 4 ? h / 4 : 1;
     const int shade_on = s_cfg.occlusion && d && d->tex && d->w == w && d->h == h;
     FxParams P = {
-        .view = { s_cfg.near_z, s_cfg.far_z, (float)w, (float)h },
+        .view = { d && d->linear ? -s_cfg.w_far : s_cfg.near_z, s_cfg.far_z, (float)w, (float)h },
         .ambient = { shade_on ? 0.9f : 0.0f, 1.0f, s_cfg.fade_far, s_cfg.debug ? 1.0f : 0.0f },
         .mixing = { s_cfg.bloom, s_detect.fade, 0.0f, 0.0f },
     };
@@ -622,6 +634,11 @@ static void apply_scene_effects(const NvPostSurf *s, const NvPostDepth *d)
     s_host.close_blit();
 
     if (shade_on) {
+        static int said;
+        if (d->linear && !said) {
+            said = 1;
+            PLOG("ambient occlusion on W-buffer depth: linear, depth 1 = %g units (RECOMP_AO_WFAR)\n", s_cfg.w_far);
+        }
         encode_pass(s_work.occ_raw, s_pipe.occlusion, &P, d->tex, nil, nil, NULL);
         encode_pass(s_work.occ_soft, s_pipe.occlusion_smooth, &P, d->tex, s_work.occ_raw, nil, NULL);
     } else {
@@ -657,11 +674,22 @@ int nv2a_post_scene_active(void)
     return s_inited && s_pipe.scene_ok && !s_detect.done && scene_effects_wanted();
 }
 
+/* Votes the detector needs: before the effects ran in a recent frame, and while they do (the game layer may set
+ * them: its scenes have fewer depth-tested draws). */
+static uint32_t s_votes_cold = 150, s_votes_warm = 60;
+
+void nv2a_post_set_scene_votes(uint32_t cold, uint32_t warm)
+{
+    s_votes_cold = cold ? cold : 150;
+    s_votes_warm = warm ? warm : 60;
+}
+
 static void cast_vote(SceneVote *v, const NvPostSurf *s, const NvPostDepth *d)
 {
     if (v->valid && v->surf.key == s->key) {
         v->votes++;                     /* the same surface again: refresh its view */
-    } else if (v->votes < 150 && (uint64_t)s->w * 10 >= (uint64_t)s_detect.last_shown_w * 9) {
+    } else if (mu_scene_may_replace(v->votes, s_votes_cold) &&
+               (uint64_t)s->w * 10 >= (uint64_t)s_detect.last_shown_w * 9) {
         v->valid = 1;                   /* a new candidate takes over */
         v->votes = 1;
     } else {
@@ -681,7 +709,7 @@ void nv2a_post_scene_draw(const NvPostSurf *s, const NvPostDepth *d, const uint3
         cast_vote(v, s, d);
         return;
     }
-    if (!v->valid || v->votes < (s_detect.warm ? 60u : 150u))
+    if (!v->valid || !mu_scene_ready(v->votes, s_detect.warm, s_votes_cold, s_votes_warm))
         return;
     if (!s_detect.warm) {
         s_detect.warm = 1;
@@ -766,20 +794,12 @@ static struct {
     double prev_t, window_t0, window_peak_ms;
     unsigned window_frames;
     unsigned rate_out, peak_out;        /* the last finished window, as drawn */
-    int env_read;                       /* RECOMP_FPS_COUNTER looked at */
 } s_fps;
 
 static void fps_measure(double now)
 {
-    if (!s_fps.env_read) {
-        /* RECOMP_FPS_COUNTER=1 turns the counter on once; Cmd+Option+F and the overlay row
-         * can still turn it off (the switch is the shared global, not a separate force) */
-        const char *e = getenv("RECOMP_FPS_COUNTER");
-        s_fps.env_read = 1;
-        if (e && e[0] == '1')
-            nv2a_mtl_fps_overlay = 1;
+    if (s_fps.window_t0 <= 0.0)
         s_fps.window_t0 = now;
-    }
     if (s_fps.prev_t > 0.0) {
         double interval_ms = (now - s_fps.prev_t) * 1000.0;
         s_fps.window_peak_ms = fmax(s_fps.window_peak_ms, interval_ms);
@@ -798,7 +818,7 @@ static void fps_measure(double now)
     s_fps.window_t0 = now;
 }
 
-void nv2a_post_fps_counter(id<MTLCommandBuffer> cb, id<MTLTexture> dst)
+void nv2a_post_fps_counter(id<MTLCommandBuffer> cb, id<MTLTexture> dst, int count)
 {
     static const float edge[4] = { 0.0f, 0.0f, 0.0f, 0.85f }, white[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
     static const float good[4] = { 0.2f, 1.0f, 0.3f, 1.0f }, fair[4] = { 1.0f, 0.8f, 0.2f, 1.0f },
@@ -811,7 +831,8 @@ void nv2a_post_fps_counter(id<MTLCommandBuffer> cb, id<MTLTexture> dst)
     int corner = nv2a_mtl_fps_corner, sz = nv2a_mtl_fps_size;
     const float *col;
 
-    fps_measure(CACurrentMediaTime());
+    if (count)
+        fps_measure(CACurrentMediaTime());
     if (!nv2a_mtl_fps_overlay || !s_pipe.solid || !cb || !dst)
         return;
 
@@ -923,7 +944,7 @@ void nv2a_post_surface_dims(uint32_t w, uint32_t h, double scale, uint32_t max_d
     double k = scale_of_surface(w, h, scale);
     /* square pixels widen 640 to the picture's shape (by 4/3 at 16:9); a 1280-wide (2x AA) surface is already
      * twice as wide */
-    double wide = xbox_video_aspect() * 0.75;
+    double wide = xbox_video_shown_aspect() * 0.75;
     double widen = square_pixels() ? (w < 1280 ? wide : wide / 2.0) : 1.0;
     *out_w = fit_axis(w, k * widen, max_dim);
     *out_h = fit_axis(h, k, max_dim);
@@ -976,9 +997,9 @@ int nv2a_post_scale_flip(double cur, double view_px, double *new_scale)
         *new_scale = cur;
         return 1;
     }
-    {   /* the Picture row changed the shape: square pixels size the surfaces by it */
+    {   /* the frames come at another shape (Picture row): square pixels size the surfaces by it */
         static double aspect_used;
-        double aspect = xbox_video_aspect();
+        double aspect = xbox_video_shown_aspect();
         if (aspect_used == 0.0)
             aspect_used = aspect;
         if (aspect != aspect_used) {

@@ -433,3 +433,8 @@ window title "FlatOut 2", the 0.1.x settings migration with `FO2_SCALE=200`). Fl
   3) was identical. So the flake is FlatOut 2's countdown under host load, in main too, not this change. Not fixed here.
 - Running game: full screen, mouse still: no pointer at 12 s and 24 s, the pointer with the menu open at 17 s; the
   window is named "FlatOut 2".
+
+## 0.1.3: the porting kit's shared code
+
+The same for both games: [PORTING-flatout.md](PORTING-flatout.md), "The porting kit's shared code" and "The final kit
+and 0.1.3" (Picture while running: D3D Swap is `0x248B20` here; movie slowdown: measured, not present).
