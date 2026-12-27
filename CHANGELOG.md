@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.1.4 (2026-12-27)
+
+This update adds settings for the picture and the sound to both games. It also fixes a stop on a black screen during movies in FlatOut. The games play as in 0.1.3.
+
+### All games
+
+- **Settings.** New: **Sharpening**, **Saturation**, **Warmth** and **Mute**. The picture and the sound stay as they were until you change them.
+- **Settings.** New: **HDR**, for screens that can show it. It is experimental and off.
+- **Settings.** Changed: some settings have new names. **Picture** is now **Aspect Ratio**, **60 fps** is **Frame Rate**. What you chose stays.
+- **Installer.** Fixed: if the new app cannot be copied completely, for example because the disk is full, the old app comes back.
+- **Technical.** Changed: parts of the engine are written again, and the port uses the newest shared code of the porting kit.
+- **Technical.** Changed: the project is now under the MIT license, except xemu's sound chip files (LGPL-2.1-or-later).
+
+### FlatOut
+
+- **Game.** Fixed: the game could stop on a black screen in a movie.
+- **Settings.** Changed: **Effects** is now **Bloom**. What you chose stays.
+
+### Good to know
+
+- The first start after the update prepares the graphics again and can take a little longer.
+
 ## 0.1.3 (2026-12-24)
 
 For FlatOut and FlatOut 2.
@@ -22,7 +44,9 @@ For FlatOut and FlatOut 2.
 
 Already installed? Open the new installer and choose **Rebuild**: it does not ask for the disc again. Your saves and settings stay.
 
-## 0.1.2 (2026-12-21): engine fixes from the Harry Potter ports, the settings menu of every Xbox port
+## 0.1.2 (2026-12-21)
+
+Engine fixes from the Harry Potter ports, and the settings menu of every Xbox port.
 
 Installed 0.1.0 or 0.1.1? Open the new installer and choose **Rebuild** for each game: it does not ask for the disc again,
 and your saves and settings stay (see Resolution Scale below for the one exception).
@@ -75,24 +99,27 @@ No change to the races: seeded replays of a session from boot to a Career race a
   more Xbox texture formats are decoded (0x3A-0x3C, G8B8, R6G5B5), the event hand-off and the GPU semaphore check are
   tighter, and the hitch profiler judges each frame against the game's frame period.
 - Tools: `tools/record_play.sh` records a whole play session (boot, menus, races) and replays it with a live compare;
-  it replaces `tools/record_race.sh`. FlatOut's seeded race now starts its clock and random numbers at the first race
+  it stands beside `tools/record_race.sh`. FlatOut's seeded race now starts its clock and random numbers at the first race
   frame, as FlatOut 2 does. `RECOMP_HITCH_PROF` and `tools/hitch_report.py` show where each thread was when a frame
   was late.
 
-## 0.1.1 (2026-12-20): smoother in busy scenes
+## 0.1.1 (2026-12-20)
+
+Smoother in busy scenes.
 
 A patch release for FlatOut and FlatOut 2. Installed 0.1.0? Open the new installer and choose **Rebuild** for each game:
 it does not ask for the disc again, and your saves and settings stay.
 
 - Smoother in busy scenes: the part that prepares each draw for the Mac's GPU does less work per vertex. Same picture,
   same game. (Measured in the FlatOut menu: that thread's CPU use went from 21 % to 15 %.)
-- Nothing else changed: both games boot and draw the same frames as in 0.1.0. Play-tested by the owner on 2026-12-20:
+- Nothing else changed: both games boot and draw the same frames as in 0.1.0. Play-tested on 2026-12-20:
   no issues.
 
-## 0.1.0 (2026-12-19): FlatOut and FlatOut 2
+## 0.1.0 (2026-12-19)
 
-The first release: FlatOut and FlatOut 2 (both original Xbox), one installer for both. Both games were play-tested by
-the owner with a controller (FlatOut six rounds, FlatOut 2 seven, 2026-12-17 to 2026-12-19), with no open faults at
+FlatOut and FlatOut 2.
+
+The first release: FlatOut and FlatOut 2 (both original Xbox), one installer for both. Both games were play-tested with a controller (FlatOut six rounds, FlatOut 2 seven, 2026-12-17 to 2026-12-19), with no open faults at
 release.
 
 ### FlatOut
@@ -115,7 +142,7 @@ release.
   writer was missing from the recompiled code.
 - Sound: music and effects played as noise (the sound chip read the wrong memory for buffers in the game's heap);
   now clean.
-- Settings table test (the kit's order and help rules); settings audit started (`docs/settings-audit.md`).
+- Settings table test (the kit's order and help rules); settings audit started (`docs/settings-audit-flatout.md`).
 - The DMG builds and passes the no-game-code check; headless install, rebuild, remove, stop and wrong-disc checks pass.
 - Runtime and lifter fixes found on the way (all with tests): cpuid, fcmov, NaN compares, lahf after fcomi, flag joins of
   different widths, lock xadd, jump tables with a null slot 0, viewport transform constants, the colour clear value in
@@ -131,13 +158,13 @@ release.
   changes the zone; a refused dashboard launch marks its launch page "no launch data" (a zeroed page reads as a title
   launch); `RECOMP_DASHBOARD_LAUNCH=exit` for a title that tears itself down before the hand-off (NFSU2; FlatOut keeps
   the refusal); the lifter declares the carry for fcmov after an `add`; publish_check fails when it cannot list files.
-  FlatOut 2's Xbox Live check passes again on the new build (run live4).
+  FlatOut 2's Xbox Live check passes again on the new build.
 - Sound (both games): the stereo mix follows the Xbox's (no subwoofer channel, the reverb send not played dry, the 3D
   channels at the crosstalk filter's level); the output limiter is linear up to 80 % of full scale (was a -6 dBFS
   curve over everything); voice volume changes are smoothed over each audio frame; Hermite resampling. FlatOut's race
-  engines no longer fill the output to full scale. Races unchanged (seeded replays identical in both games). Heard by
-  the owner on 2026-12-19. `docs/PORTING-flatout.md`, "Engine sound: cause and fix".
-- Six owner play tests (2026-12-17 to 2026-12-19); README screenshots from the fifth.
+  engines no longer fill the output to full scale. Races unchanged (seeded replays identical in both games). Heard
+  on 2026-12-19. `docs/PORTING-flatout.md`, "Engine sound: cause and fix".
+- Six play tests (2026-12-17 to 2026-12-19); README screenshots from the fifth.
 
 ### Settings menu (both games)
 - Three parts with a frame on the active one: sections, the section's settings, the Exit Game / Close Menu buttons.
@@ -151,18 +178,15 @@ release.
 - Shared settings rows (`games/common/engine_rows.inc`) and one settings-table test for every game.
 - The porting kit's newer installer texts and test fixes; `publish_check.sh` refuses game data files (`.bfs`, `.fsb`).
 
-## 0.1.0 (2026-12-19): FlatOut 2, and fixes for both games
-
 ### Both games
 - Xbox Live no longer closes the app. The games' "create a new Xbox Live account, return to the Xbox Dashboard?" YES
   asked the kernel to reboot into the dashboard, and the port quit. A dashboard launch for anything but its main menu
   or an error now returns to the game with a failure (there is no dashboard and no network), and the game stays on its
-  sign-in screen. Quitting still quits. Shared kernel (`launch_policy.h`, unit test); checked in FlatOut 2 and FlatOut
-  (owner play test 6; runs live1-live3, fo1old, fo1new).
+  sign-in screen. Quitting still quits. Shared kernel (`launch_policy.h`, unit test); checked in FlatOut 2 and FlatOut.
 - FlatOut's System Link shows the game's own "system link cable might be disconnected" message (no change needed).
 
 ### FlatOut 2
-- README: status, screenshots, requirements and known issues; screenshots from owner play test 6.
+- README: status, screenshots, requirements and known issues; screenshots from play test 6.
 
 - Boots to the main menu with its four intro movies, menus, profiles, Career and races; saves work.
 - Lift fixes (with tests): a `push ecx; push edi` start counts as a function start; a lone `int3` is padding only when
@@ -170,7 +194,7 @@ release.
   seeded (the Lua Settings reader and writer among them, so Options values change).
 - The movie loader no longer waits forever: a full movie buffer counts as ready (reads finish at once here).
 - Step lock on by default (the Xbox's 30 fps), seeded races replay identically; races recorded with
-  `tools/record_race.sh` replay exactly (two owner races, 14,513 and 11,540 race steps).
+  `tools/record_race.sh` replay exactly (two recorded races, 14,513 and 11,540 race steps).
 - The settings menu pauses a race with the game's own pause menu.
 - Picture 4:3 / 16:9 / Screen (Hor+): the game's own 16:9 mode crops the top and bottom, so the port draws 4:3 and
   widens it; the race HUD at the edges; races identical to 4:3.
@@ -194,5 +218,5 @@ release.
 - Interrupt level and "DPC running" are per-thread state (they were read as memory): the sound library raised and
   lowered the level wrongly inside interrupt routines. Two more branches that compiled as never taken are fixed. The
   race-load hang after stunts did not come back in scripted runs; not proven fixed.
-- Owner play test 6 (2026-12-19, recording): Career, upgrade shop, three races, High Jump, a derby; no glitch seen
+- Play test 6 (2026-12-19, recording): Career, upgrade shop, three races, High Jump, a derby; no glitch seen
   apart from the Xbox Live close above.

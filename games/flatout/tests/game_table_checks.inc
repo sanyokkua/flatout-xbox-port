@@ -3,18 +3,18 @@
 //
 // FlatOut and FlatOut 2 (included by games/flatout2/tests too): their part of games/common/tests/table_test.cpp.
 
-// Picture defaults to 4:3, the Xbox's own picture; the wide shapes are this port's Hor+ (docs/PORTING-flatout.md).
+// Aspect Ratio defaults to 4:3, the Xbox's own picture; the wide shapes are this port's Hor+ (docs/PORTING-flatout.md).
 static const char *const kPictureDefault = "4:3";
 
 static void game_table_checks(const OverlayRow *rows) {
-  // the one game-changing row is 60 fps, in Tweaks and off by default
+  // the one game-changing row is Frame Rate, in Tweaks and off by default
   int n = 0;
   overlay_game_rows(&n);
-  for (int i = 0; i < n; i++) CHECK(rows[i].tweak == (std::strcmp(rows[i].label, "60 fps") == 0));
-  CHECK(find("Picture") && find("60 fps") && find("Square Pixels"));
-  // FlatOut 2 draws its own bloom; our Effects row showed nothing there
-  if (std::string(OVERLAY_PREFIX) == "FO2") CHECK(!find("Effects"));
-  else CHECK(find("Effects"));
+  for (int i = 0; i < n; i++) CHECK(rows[i].tweak == (std::strcmp(rows[i].label, "Frame Rate") == 0));
+  CHECK(find("Aspect Ratio") && find("Frame Rate") && find("Square Pixels"));
+  // FlatOut 2 draws its own bloom; our Bloom row showed nothing there
+  if (std::string(OVERLAY_PREFIX) == "FO2") CHECK(!find("Bloom"));
+  else CHECK(find("Bloom"));
   // No key drives two buttons (Enter on A and Start selected and paused at once). The D-pad and the left stick share
   // the arrows.
   {
@@ -36,7 +36,7 @@ static void game_table_checks(const OverlayRow *rows) {
     }
   }
   // Resolution Scale starts at the best step for the display the game opens on (both games: 480 lines, steps 1x 1.5x 2x
-  // 2.5x 3x 4x..8x, default Picture 4:3; MacBook Pro 16" 3456x2234: 5x; a 1080p monitor: 2.5x), no higher than the
+  // 2.5x 3x 4x..8x, default Aspect Ratio 4:3; MacBook Pro 16" 3456x2234: 5x; a 1080p monitor: 2.5x), no higher than the
   // game's smooth cap (game.cmake GAME_SCALE_SMOOTH_MAX), at 2x when the display is unknown, and a saved choice is kept.
   {
     const int cap = GAME_SCALE_SMOOTH_MAX * 100;

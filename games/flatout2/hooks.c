@@ -198,7 +198,7 @@ void sub_000861D0(void)
  * presents), so the lock restarts the race at the game's next frame-clock read instead (race_start_due, in the QPC
  * hook): the race start (clock origin, the timer's last reading and carry), the remainder 0 and, with FO2_SEED, the
  * twister. The first race frame then sees no time at all and every later one only presented frames, so a race's
- * 30/40 ms batches do not depend on how long the host took to load it (owner's race 1, 2026-12-17: one vblank more
+ * 30/40 ms batches do not depend on how long the host took to load it (play-test race 1, 2026-12-17: one vblank more
  * between the reset and the first batch in the replay than in the recording). */
 extern void sub_001DF380_gen(void);
 void sub_001DF380(void)

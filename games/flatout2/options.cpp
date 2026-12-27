@@ -2,7 +2,7 @@
 // Copyright (c) 2026 sanyokkua and contributors
 //
 // options.cpp: FlatOut 2's table for the settings overlay (overlay/overlay_options.h; spec: porting-kit
-// docs/settings-overlay.md). Shared rows (games/common/engine_rows.inc), Picture (Hor+, hooks.c) and the 60 fps tweak (steplock.c);
+// docs/settings-overlay.md). Shared rows (games/common/engine_rows.inc), Aspect Ratio (Hor+, hooks.c) and the Frame Rate tweak (steplock.c);
 // each is proven in docs/settings-audit-flatout2.md. No Effects row: FlatOut 2 draws its own bloom, and the port's
 // bloom changed no presented pixel in a race (the audit).
 #include <cstdlib>
@@ -51,7 +51,7 @@ static OverlayRow g_rows[] = {
    "Each step costs more graphics power. On an M1 Pro a race held 30 fps at every step (at 8x the graphics chip works "
    "about 18 ms, up to 30 ms in the busiest frames of each 33 ms frame); slower Macs may drop frames at high steps. Steps above the best one only "
    "smooth edges. Movies keep their own size.")
-  {OV_GRAPHICS, 0, "Picture",
+  {OV_GRAPHICS, 0, "Aspect Ratio",
    "Chooses the shape of the picture. 4:3 is the Xbox's own; 16:9 and Screen show more of the track at the sides.",
    "16:9 and Screen widen the view (the height stays as on the Xbox). In a race the HUD moves to the screen's edges; menus keep their 4:3 shape in the middle. Screen matches your display, up to 16:9.",
    "Races come out exactly as at 4:3. Wider views draw more scenery, so they cost a little speed.",
@@ -63,14 +63,16 @@ static OverlayRow g_rows[] = {
   ROW_ANISO("FO2")
   ROW_SQUARE("FO2")
   ROW_GAMMA
+  ROWS_LOOK
   ROW_VOLUME
-  {OV_TWEAKS, 0, "60 fps",
+  ROW_MUTE
+  {OV_TWEAKS, 0, "Frame Rate",
    "Runs the game at 60 pictures a second instead of the Xbox's 30.",
    "Smoother motion in races and menus. The physics keep the Xbox's own 10 ms steps, so the cars drive the same.",
    "Changes the race a little: the game draws some random numbers once a picture, so crashes, flying debris and the "
    "other cars' race come out differently than at 30. Needs a faster Mac than 30 at the same scale. Changes in the "
    "menus; a race keeps the rate it started with.",
-   k_off_on, COUNT(k_off_on), 0, 0, 1, "FO2_FPS60", k_01, apply_fps60, 0, 0, 0, 0, 0},
+   k_rate, COUNT(k_rate), 0, 0, 1, "FO2_FPS60", k_01, apply_fps60, 0, 0, 0, 0, 0},
   ROW_KEYBOARD("Arrows or WASD drive; Space is the handbrake, Left Shift the nitro, Enter and Esc select and go back.")
 };
 
@@ -103,7 +105,7 @@ static const OverlayControl g_controls[] = {
 };
 
 static const char *const g_about[] = {
-  "Built on xboxrecomp (sp00nz, MIT), parts of xemu (LGPL-2.1) and nfsu1-sw (antoxa2584x). Full credits: the README.",
+  "Built on xboxrecomp (sp00nz, MIT), with the sound chip of xemu (LGPL-2.1). Full credits: the README.",
   "Not affiliated with Bugbear Entertainment, Empire Interactive or Microsoft. Build " PORT_COMMIT ", macOS arm64, Metal.",
   nullptr,
 };
